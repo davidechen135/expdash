@@ -30,7 +30,10 @@ export function Overview() {
   const gpuFree = online.reduce((a, s) => a + (s.data?.summary.gpu_free ?? 0), 0)
   const mineProcs = snaps.reduce((a, d) => a + d.summary.procs_mine, 0)
   const mineGpus = snaps.reduce((a, d) => a + d.summary.gpu_mine, 0)
-  const diskAlerts = snaps.flatMap((d) => d.disks).filter((k) => (k.pct ?? 0) >= warn).length
+  const diskAlerts = enabled.flatMap((s) => {
+    const w = s.disk_warn_pct === undefined ? warn : s.disk_warn_pct
+    return w == null ? [] : (s.data?.disks ?? []).filter((k) => (k.pct ?? 0) >= w)
+  }).length
   const offline = enabled.filter((s) => s.status === 'offline').length
   const alerts = diskAlerts + offline
 

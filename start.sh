@@ -45,6 +45,7 @@ if [[ ! -d frontend/node_modules ]]; then
   (cd frontend && npm install --silent)
 fi
 
+export EXPDASH_PORT=$PORT
 BACKEND=(backend/.venv/bin/python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port "$PORT")
 
 if [[ $MODE == prod ]]; then

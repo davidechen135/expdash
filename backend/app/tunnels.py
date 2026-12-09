@@ -1,0 +1,125 @@
+"""Let the AI agents on a server queue jobs: an SSH reverse tunnel from a private Unix socket on the server to the
+agent gateway on this machine, plus the expdash-queue skill (and its CLI) copied to the server.
+
+Per server in config.yaml:
+
+    agent:
+      socket_dir: ~/.expdash                   # the socket goes here; dir is chmod 700, socket 0600 (sshd default)
+      skill_dirs: [~/.claude/skills]           # expdash-queue/ is (re)written here on every expdash start
+
+Writes on the server: the socket dir and socket, and <skill_dir>/expdash-queue/{SKILL.md, expdash-job, endpoint}.
+The tunnel is a plain `ssh -N -R` child process of expdash; it goes away when expdash stops.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import logging
+import time
+from pathlib import Path
+
+from .config import ROOT
+from .jobs import norm_path
+from .runs import _q
+
+log = logging.getLogger("expdash.tunnels")
+SKILL_DIR = ROOT / "skills" / "expdash-queue"
+SKILL_FILES = ("SKILL.md", "expdash-job")
+
+
+def skill_payload(endpoint: str) -> dict[str, bytes]:
+    files = {n: (SKILL_DIR / n).read_bytes() for n in SKILL_FILES}
+    files["endpoint"] = (endpoint + "\n").encode()
+    return files
+
+
+def build_prepare_script(socket_dir: str, skill_dirs: list[str], files_for) -> str:
+    """mkdir the socket dir (700), drop a stale socket, print its absolute path; then write the skill files.
+    `files_for(sock)` gives the files once the socket path is known — so it's done in the shell via a placeholder."""
+    lines = [
+        f"d={_q(socket_dir)}",
+        'mkdir -p -- "$d" && chmod 700 -- "$d" || { echo "@@ERR mkdir"; exit 0; }',
+        'd=$(cd "$d" && pwd -P)',
+        's="$d/expdash.sock"',
+        '[ -S "$s" ] && rm -f -- "$s"',
+        'echo "@@SOCK $s"',
+    ]
+    for sd in skill_dirs:
+        lines += [f"k={_q(sd)}/expdash-queue", 'mkdir -p -- "$k" || { echo "@@ERR skilldir $k"; exit 0; }']
+        for name, data in files_for().items():
+            b64 = base64.b64encode(data).decode()
+            lines.append(f"printf %s '{b64}' | base64 -d > \"$k/.{name}.tmp\" && mv -f -- \"$k/.{name}.tmp\" \"$k/{name}\"")
+        lines += ['sed -i "s#@@SOCK@@#$s#" "$k/endpoint"', 'chmod 755 "$k/expdash-job"', 'echo "@@SKILL $k"']
+    return "\n".join(lines) + "\n"
+
+
+class Tunnels:
+    def __init__(self, cfg, poller, port: int):
+        self.cfg, self.poller, self.port = cfg, poller, port
+        self.status: dict[str, dict] = {}
+        self._tasks: list[asyncio.Task] = []
+        self._procs: dict[str, asyncio.subprocess.Process] = {}
+
+    def servers(self):
+        return [s for s in self.cfg.servers if s.enabled and s.launch and s.agent and not s.local and s.ssh_hosts]
+
+    def start(self) -> None:
+        for s in self.servers():
+            self.status[s.name] = {"state": "starting", "socket": None, "skills": [], "error": None, "since": time.time()}
+            self._tasks.append(asyncio.create_task(self._run(s), name=f"tunnel-{s.name}"))
+
+    async def stop(self) -> None:
+        for p in self._procs.values():
+            if p.returncode is None:
+                p.terminate()  # our own local ssh client process
+        for t in self._tasks:
+            t.cancel()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+
+    def _set(self, name: str, **kw) -> None:
+        self.status[name].update(kw)
+
+    async def prepare(self, s) -> tuple[str, list[str]]:
+        agent = s.agent
+        sock_dir = norm_path(agent.get("socket_dir") or "~/.expdash", "socket_dir")
+        skill_dirs = [norm_path(d, "skill_dir") for d in agent.get("skill_dirs") or []]
+        script = build_prepare_script(sock_dir, skill_dirs, lambda: skill_payload("unix:@@SOCK@@"))
+        out = await self.poller.exec(s, script, timeout=60)
+        out = out if isinstance(out, str) else out.decode(errors="replace")
+        if "@@ERR" in out:
+            raise RuntimeError(out.split("@@ERR", 1)[1].splitlines()[0].strip())
+        sock = next((ln[7:].strip() for ln in out.splitlines() if ln.startswith("@@SOCK ")), None)
+        if not sock:
+            raise RuntimeError("没拿到 socket 路径：" + out.strip()[-200:])
+        return sock, [ln[8:].strip() for ln in out.splitlines() if ln.startswith("@@SKILL ")]
+
+    async def _run(self, s) -> None:
+        backoff = 5
+        hosts = list(s.ssh_hosts)
+        while True:
+            host = hosts[0]
+            try:
+                sock, skills = await self.prepare(s)
+                self._set(s.name, socket=sock, skills=skills, state="connecting", via=host)
+                proc = await asyncio.create_subprocess_exec(
+                    "ssh", "-N", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10",
+                    "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3", "-o", "ControlMaster=no", "-o", "ControlPath=none",
+                    "-R", f"{sock}:127.0.0.1:{self.port}", host,
+                    stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+                self._procs[s.name] = proc
+                try:
+                    await asyncio.wait_for(proc.wait(), 5)
+                except asyncio.TimeoutError:
+                    self._set(s.name, state="up", error=None, since=time.time())
+                    backoff = 5
+                    await proc.wait()
+                err = (await proc.stderr.read()).decode(errors="replace").strip()
+                self._set(s.name, state="down", error=err.splitlines()[-1] if err else f"ssh 退出（{proc.returncode}）", since=time.time())
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                self._set(s.name, state="down", error=str(e), since=time.time())
+                hosts.append(hosts.pop(0))  # try the next ssh alias next time
+            log.info("tunnel %s down (%s); retry in %ss", s.name, self.status[s.name]["error"], backoff)
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 300)

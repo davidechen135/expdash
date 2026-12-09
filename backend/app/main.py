@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import time
@@ -44,7 +45,21 @@ async def lifespan(app: FastAPI):
     jobs = JobQueue(poller, store, cfg)
     jobs.start()
     app.state.cfg, app.state.store, app.state.poller, app.state.jobs = cfg, store, poller, jobs
+    # agents on the servers: jobs-only gateway + SSH reverse tunnels to it (never in demo mode)
+    from .gateway import gateway_port, serve_gateway
+    from .tunnels import Tunnels
+
+    tunnels = Tunnels(cfg, poller, gateway_port())
+    app.state.tunnels = tunnels
+    gw_task = None
+    if not MOCK and tunnels.servers():
+        gw_task = asyncio.create_task(serve_gateway(app, gateway_port()), name="gateway")
+        tunnels.start()
     yield
+    await tunnels.stop()
+    if gw_task:
+        gw_task.cancel()
+        await asyncio.gather(gw_task, return_exceptions=True)
     await jobs.stop()
     await poller.stop()
 

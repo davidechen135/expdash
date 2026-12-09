@@ -111,22 +111,63 @@ def list_jobs(request: Request, _kind: str = Depends(client_kind)):
             st = q.gpu_state(s.name)
             servers[s.name] = {"label": s.label, "paused": q.paused(s.name), "online": st["online"], "gpus": st["gpus"],
                                "idle": st["idle"], "workdirs": s.workdirs,
-                               "projects": [{"name": p.name, "root": p.root} for p in s.projects]}
+                               "projects": [{"name": p.name, "root": p.root} for p in s.projects],
+                               "agent": getattr(request.app.state, "tunnels", None) and request.app.state.tunnels.status.get(s.name)}
     return {"jobs": _enrich(request, q.jobs()), "servers": servers, "agent_auto": q.agent_auto(), "idle_seconds": IDLE_SECONDS}
 
 
-@router.post("/api/jobs")
-def add_job(request: Request, body: JobIn, kind: str = Depends(client_kind), dry_run: bool = False):
+def _queue(request: Request, data: dict, kind: str) -> dict:
     q = _q(request)
-    data = _validate(request, body)
-    if dry_run:  # validation only: what would be queued
-        return {**data, "status": "dry_run", "would_need_approval": kind != "web" and not q.agent_auto()}
     orders = [j.get("order", 0) for j in q.jobs()]
     needs_ok = kind != "web" and not q.agent_auto()
     data.update(status="pending" if needs_ok else "queued", order=(max(orders) + 1) if orders else 1, source=kind,
                 submitted_at=time.time())
     jid = request.app.state.store.add_doc("job", data)
     return _enrich(request, [q.get(jid)])[0]
+
+
+def add_job_as(request: Request, body: JobIn, kind: str, dry_run: bool = False):
+    data = _validate(request, body)
+    if dry_run:  # validation only: what would be queued
+        return {**data, "status": "dry_run", "would_need_approval": kind != "web" and not _q(request).agent_auto()}
+    return _queue(request, data, kind)
+
+
+@router.post("/api/jobs")
+def add_job(request: Request, body: JobIn, kind: str = Depends(client_kind), dry_run: bool = False):
+    return add_job_as(request, body, kind, dry_run)
+
+
+class JobFileIn(BaseModel):
+    text: str = Field(max_length=200_000)
+    dry_run: bool = False
+
+
+def add_file_as(request: Request, body: JobFileIn, kind: str):
+    """A whole *.job.yaml: every job is validated before any is queued."""
+    from .jobfile import JobFileError, parse_job_text
+
+    try:
+        items = parse_job_text(body.text)
+    except JobFileError as e:
+        raise HTTPException(400, str(e))
+    checked = []
+    for i, it in enumerate(items, 1):
+        try:
+            checked.append(_validate(request, JobIn(**it)))
+        except HTTPException as e:
+            raise HTTPException(e.status_code, f"{it['name']}：{e.detail}" if len(items) > 1 else e.detail)
+        except ValueError as e:  # pydantic
+            raise HTTPException(400, f"{it['name']}：{e}")
+    if body.dry_run:
+        auto = kind == "web" or _q(request).agent_auto()
+        return {"jobs": [{**c, "status": "dry_run", "would_need_approval": not auto} for c in checked]}
+    return {"jobs": [_queue(request, c, kind) for c in checked]}
+
+
+@router.post("/api/jobs/file")
+def add_file(request: Request, body: JobFileIn, kind: str = Depends(client_kind)):
+    return add_file_as(request, body, kind)
 
 
 class Reorder(BaseModel):
@@ -163,12 +204,18 @@ def approve(request: Request, jid: str, kind: str = Depends(client_kind)):
     return _enrich(request, [_q(request).save(j, status="queued", approved_at=time.time())])[0]
 
 
-@router.post("/api/jobs/{jid}/cancel")
-def cancel(request: Request, jid: str, _kind: str = Depends(client_kind)):
+def cancel_as(request: Request, jid: str, kind: str):
     j = _get(request, jid)
+    if kind == "agent" and j.get("source") != "agent":
+        raise HTTPException(403, "Agent 只能取消 Agent 提交的任务")
     if j["status"] not in ("pending", "queued"):
         raise HTTPException(409, "只能取消还没启动的任务；已经启动的请到服务器上自己处理")
     return _enrich(request, [_q(request).save(j, status="cancelled", cancelled_at=time.time())])[0]
+
+
+@router.post("/api/jobs/{jid}/cancel")
+def cancel(request: Request, jid: str, kind: str = Depends(client_kind)):
+    return cancel_as(request, jid, kind)
 
 
 @router.delete("/api/jobs/{jid}")

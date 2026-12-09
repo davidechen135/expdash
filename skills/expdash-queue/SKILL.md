@@ -5,7 +5,8 @@ description: Queue training / evaluation / benchmark jobs on the user's GPU serv
 
 # Queue jobs with expdash
 
-expdash is a local dashboard (default http://127.0.0.1:8787) that watches the user's servers. Its **排队 (queue)** page
+expdash is a dashboard running on the user's own computer that watches their servers. On a server, this skill talks
+to it through an SSH tunnel (a socket set up by expdash; the `endpoint` file next to `expdash-job` says where). Its **排队 (queue)** page
 starts jobs on a server when enough GPUs have been idle for 2 minutes, strictly in order per server. You put jobs in that
 queue with the `expdash-job` command. **Do not start long jobs on these servers yourself** (no `ssh host 'nohup …'`,
 no picking GPUs by hand): the queue checks GPUs are really free, never touches other people's processes, and records
@@ -71,8 +72,9 @@ expdash-job show db:42              # status, why it's waiting, log path, error/
 expdash-job cancel db:42            # only before it starts
 ```
 
-If the command isn't on PATH it lives in the expdash repo at `bin/expdash-job`. If expdash isn't running you'll get
-"连不上 expdash": ask the user to start it (`./start.sh` in the repo); don't fall back to SSH.
+`expdash-job` is in this skill's directory (Python 3 standard library only). If it isn't on PATH, run it as
+`python3 <this skill's base directory>/expdash-job …`. If you get "连不上 expdash", expdash isn't running on the user's
+computer or the tunnel is down: tell the user and stop — don't start the job some other way.
 
 ## Statuses
 

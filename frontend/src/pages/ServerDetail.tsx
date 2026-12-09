@@ -45,7 +45,7 @@ export function ServerDetail() {
   if (!s.enabled) return <Disabled s={s} />
 
   const d = s.data
-  const warn = meta.data?.disk_warn_pct ?? 90
+  const warn = s.disk_warn_pct === undefined ? meta.data?.disk_warn_pct ?? 90 : s.disk_warn_pct ?? Infinity  // Infinity = off
   const memPct = d ? pct(d.host.mem_used, d.host.mem_total) : null
   const unified = d?.gpus.length ? d.gpus.every((g) => g.mem_total == null) : false
 
@@ -177,7 +177,7 @@ export function ServerDetail() {
                       </div>
                       {!k.error && (
                         <>
-                          <Meter value={k.pct} warn={warn} crit={97} className="mt-1.5" height="h-2" />
+                          <Meter value={k.pct} warn={warn === Infinity ? undefined : warn} crit={warn === Infinity ? undefined : 97} className="mt-1.5" height="h-2" />
                           <div className="tabular mt-1 text-[11px] text-fg-3">
                             已用 {fmtBytes(k.used)} · 剩余 {fmtBytes(k.avail)} · 共 {fmtBytes(k.total)}
                           </div>

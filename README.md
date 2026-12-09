@@ -60,8 +60,10 @@ cd expdash
 | `backend/app/results.py` | 通用结果解析：任何 JSON / YAML / JSONL / CSV / TSV / Markdown / 文本 → 数值 + 表格 |
 | `backend/app/index.py` | 后台结果索引：每次任务扫描后读新增或改过的结果文件、解析、关联到任务和模型 |
 | `backend/app/jobs.py` | 排队：空闲 GPU 判断、按顺序调度、启动脚本（唯一会改动服务器的代码） |
-| `bin/expdash-job`、`backend/app/cli_jobs.py` | 排队命令行工具（人和 agent 用） |
-| `skills/expdash-queue/` | 给 agent 的 skill：怎么排队、任务文件格式 |
+| `backend/app/jobfile.py` | 任务文件（`*.job.yaml`）格式解析 |
+| `backend/app/gateway.py`、`tunnels.py` | 给服务器上 agent 用的只管排队的网关，以及 SSH 反向隧道和 skill 同步 |
+| `bin/expdash-job` | 排队命令行工具（指向 skill 里的 `expdash-job`） |
+| `skills/expdash-queue/` | 给 agent 的 skill：规则、任务文件格式、命令行工具 |
 | `backend/app/api_*.py` | 各页面的接口 |
 | `backend/app/assistant*.py`、`mcp_expdash.py` | 实验秘书 |
 | `backend/app/mock.py` | 演示数据 |
@@ -130,12 +132,31 @@ cd expdash
 
 ### 让 Agent 排队
 
-`bin/expdash-job` 是命令行工具，Claude Code 等 agent 和人都可以用。`skills/expdash-queue/SKILL.md` 是给 agent 的说明，包括任务文件格式、命令和规则。
+`skills/expdash-queue/` 是给 Claude Code 等 agent 的 skill，里面有：
+- `SKILL.md`：规则、任务文件格式、命令；
+- `expdash-job`：命令行工具，只依赖 Python 3 标准库。
+
+**本机**：
 
 ```bash
 ln -s "$PWD/bin/expdash-job" ~/.local/bin/expdash-job              # 放进 PATH
 ln -s "$PWD/skills/expdash-queue" ~/.claude/skills/expdash-queue   # 给 Claude Code 装上这个 skill
 ```
+
+**服务器上的 agent**：在 `config.yaml` 里给服务器加 `agent:`（需要同时有 `launch: true`）：
+
+```yaml
+    agent:
+      socket_dir: ~/.expdash                            # 隧道 socket 放这里
+      skill_dirs: [~/.claude/skills, /data/me/proj/.claude/skills]   # skill 同步到这些目录
+```
+
+expdash 启动时会做几件事：
+- 把 skill 同步到 `skill_dirs`，并写一个 `endpoint` 文件，告诉 CLI socket 在哪；
+- 开一条 `ssh -N -R <socket>:127.0.0.1:<端口+10>` 反向隧道，断了会自动重连；
+- socket 所在目录设为 `700`，socket 本身是 `600`，只有你的账号能连。
+
+隧道连到的是一个**只管排队的网关**，只能列出任务、校验、提交、取消 agent 自己提交的任务。批准、设置、读文件、实验秘书等接口都不经过它。通过网关提交的任务一律算 Agent 提交。「排队」页每台服务器旁边会显示 Agent 通道是否连着。注意：在多人共用的账号上（比如 Jetson 的 `nvidia`），用同一账号的人都能连这个 socket，所以要保持「Agent 提交需要批准」。
 
 任务文件（`*.job.yaml`）：
 
@@ -150,7 +171,7 @@ command: |
 note: 对照组
 ```
 
-也可以写 `defaults:` 加 `jobs:` 列表，一次排多个任务。之后依次运行 `expdash-job servers`、`expdash-job check x.job.yaml`、`expdash-job submit x.job.yaml`。Agent 或命令行提交的任务默认是「待批准」，要你在页面上点「批准」才会进入队列。这个设置可以在「排队」页关掉。
+也可以写 `defaults:` 加 `jobs:` 列表，一次排多个任务。之后依次运行 `expdash-job servers`、`expdash-job check x.job.yaml`、`expdash-job submit x.job.yaml`。一个文件里的任务全部校验通过才会提交。Agent 或命令行提交的任务默认是「待批准」，要你在页面上点「批准」才会进入队列。这个设置可以在「排队」页关掉。
 
 ## 实验秘书（Claude）
 
@@ -173,7 +194,7 @@ note: 对照组
 
 - 后端只监听 `127.0.0.1`。
 - SSH 用 `BatchMode=yes`，只用你已有的密钥，不保存、不提示输入密码。
-- 除了「排队」（见上，需要 `launch: true`），服务器上只执行固定的只读命令：`nvidia-smi`、`ps`、`df`、`find`、`head`/`tail`/`awk`/`grep`、低优先级的 `du`、读 `/proc`、`nvpmodel -q`。不安装任何东西，不启动或终止任何进程，不写任何文件。页面上的"新建实验""存为参照值""加为项目"等操作只写本机 SQLite。
+- 除了「排队」（见上，需要 `launch: true`）和 Agent 通道（需要 `agent:`，会写 socket 目录和 skill 文件），服务器上只执行固定的只读命令：`nvidia-smi`、`ps`、`df`、`find`、`head`/`tail`/`awk`/`grep`、低优先级的 `du`、读 `/proc`、`nvpmodel -q`。不安装任何东西，不启动或终止任何进程，不写任何文件。页面上的"新建实验""存为参照值""加为项目"等操作只写本机 SQLite。
 - 浏览器只能读取配置里 `workdirs` 和项目目录下的文件（任务日志、结果文件、模型目录、媒体、拼版里浏览的文件都在这个范围内），路径里不允许 `..`，符号链接按真实位置检查，其他路径一律返回 403。
 - 配置里 `enabled: false` 的服务器不会连接。
 - "我的进程"判断：按用户名；多人共用一个账号时（比如 Jetson 上的 `nvidia`），可以用 `path_contains` 额外要求命令行或工作目录包含某段路径。

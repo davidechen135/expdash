@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""expdash-job: put training jobs in expdash's queue (from a terminal or an AI agent).
+
+    expdash-job servers                    servers that accept jobs, their idle GPUs, workdirs and projects
+    expdash-job check  FILE.job.yaml       validate a job file; queues nothing
+    expdash-job submit FILE.job.yaml       queue the job(s) in the file (all are validated first)
+    expdash-job list   [--server NAME] [--json]
+    expdash-job show   ID                  one job: status, why it waits, log, error
+    expdash-job cancel ID                  cancel a job that hasn't started (running jobs are never touched)
+
+Where expdash is: $EXPDASH_URL (http://host:port or unix:/path/to.sock), else the `endpoint` file next to this script
+(written when expdash syncs this skill to a server), else http://127.0.0.1:8787.
+Only needs Python 3 (standard library). Job file format: SKILL.md next to this script.
+"""
+from __future__ import annotations
+
+import argparse
+import http.client
+import json
+import os
+import socket
+import sys
+import urllib.parse
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+class CliError(Exception):
+    pass
+
+
+def endpoint() -> str:
+    if os.environ.get("EXPDASH_URL"):
+        return os.environ["EXPDASH_URL"].strip()
+    f = os.path.join(HERE, "endpoint")
+    if os.path.exists(f):
+        return open(f).read().strip()
+    return "http://127.0.0.1:8787"
+
+
+class UnixConnection(http.client.HTTPConnection):
+    def __init__(self, path: str, timeout: float = 60):
+        super().__init__("localhost", timeout=timeout)
+        self.unix_path = path
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self.unix_path)
+
+
+def client() -> str:
+    return "agent" if os.environ.get("CLAUDECODE") or os.environ.get("EXPDASH_CLIENT") == "agent" else "cli"
+
+
+def req(method: str, path: str, body=None, **params):
+    ep = endpoint()
+    if params:
+        path += "?" + urllib.parse.urlencode(params)
+    if ep.startswith("unix:"):
+        sock = ep[5:]
+        conn = UnixConnection(sock)
+        where = f"socket {sock}"
+    else:
+        u = urllib.parse.urlsplit(ep)
+        conn = http.client.HTTPConnection(u.hostname or "127.0.0.1", u.port or 80, timeout=60)
+        where = ep
+    try:
+        conn.request(method, path, body=None if body is None else json.dumps(body).encode(),
+                     headers={"X-Expdash-Client": client(), "Content-Type": "application/json", "Host": "localhost"})
+        resp = conn.getresponse()
+        data = resp.read()
+    except (OSError, http.client.HTTPException) as e:
+        hint = ("expdash 在用户的电脑上运行，通过 SSH 隧道连到这台服务器；隧道没连上，说明 expdash 没在运行或连接断了。"
+                "请告诉用户，不要自己 SSH 去启动任务。") if ep.startswith("unix:") else "expdash 要先运行（在 expdash 目录里 ./start.sh）。"
+        raise CliError(f"连不上 expdash（{where}）：{e}。{hint}")
+    finally:
+        conn.close()
+    try:
+        out = json.loads(data or b"null")
+    except ValueError:
+        out = None
+    if resp.status >= 400:
+        d = out.get("detail") if isinstance(out, dict) else None
+        if isinstance(d, list):
+            d = "；".join(f"{'.'.join(map(str, x.get('loc', [])[1:]))}: {x.get('msg')}" for x in d)
+        raise CliError(f"expdash 拒绝了（{resp.status}）：{d or data[:300].decode(errors='replace')}")
+    return out
+
+
+def fmt_job(j: dict) -> str:
+    bits = [f"{j.get('id', '-'):>7}  {j['status']:<9} {j['server']:<8} {j['name']}",
+            f"         {j['gpus']} 张卡 · {j['workdir']}", f"         日志：{j.get('log_abs') or j['log']}"]
+    if j.get("waiting"):
+        bits.append(f"         等待：{j['waiting']}")
+    if j["status"] == "pending":
+        bits.append("         等待用户在 expdash「排队」页批准")
+    if j.get("run"):
+        bits.append(f"         任务状态：{j['run']['status']}")
+    if j.get("error"):
+        bits.append(f"         错误：{j['error']}")
+    return "\n".join(bits)
+
+
+def read_file(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError as e:
+        raise CliError(f"读不了 {path}：{e}")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="expdash-job", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("servers")
+    for name in ("check", "submit"):
+        sub.add_parser(name).add_argument("file")
+    lp = sub.add_parser("list")
+    lp.add_argument("--server")
+    lp.add_argument("--json", action="store_true")
+    for name in ("show", "cancel"):
+        sub.add_parser(name).add_argument("id")
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "servers":
+            info = req("GET", "/api/jobs")
+            if not info["servers"]:
+                print("没有服务器开启排队启动")
+            for name, s in info["servers"].items():
+                state = "离线" if not s["online"] else f"{len(s['gpus'])} 张卡，可用（持续空闲 ≥{info['idle_seconds']}s）：{s['idle'] or '无'}"
+                print(f"{name}  {s['label']}  {'【队列已暂停】' if s['paused'] else ''}\n  GPU：{state}\n  workdirs：{', '.join(s['workdirs'])}")
+                for p in s["projects"]:
+                    print(f"  项目：{p['name']}  {p['root']}")
+                queued = [j for j in info["jobs"] if j["server"] == name and j["status"] in ("pending", "queued")]
+                print(f"  排队中：{len(queued)} 个")
+            print("Agent/命令行提交的任务：" + ("直接排队" if info["agent_auto"] else "需要用户在 expdash 页面上批准"))
+        elif a.cmd in ("check", "submit"):
+            res = req("POST", "/api/jobs/file", {"text": read_file(a.file), "dry_run": a.cmd == "check"})
+            for j in res["jobs"]:
+                if a.cmd == "check":
+                    print(f"OK  {j['server']} {j['name']}：{j['gpus']} 张卡，目录 {j['workdir']}，日志 {j['log']}"
+                          + ("（提交后需要用户批准）" if j.get("would_need_approval") else ""))
+                else:
+                    print(fmt_job(j))
+        elif a.cmd == "list":
+            jobs = [j for j in req("GET", "/api/jobs")["jobs"] if not a.server or j["server"] == a.server]
+            print(json.dumps(jobs, ensure_ascii=False, indent=1) if a.json else ("\n".join(fmt_job(j) for j in jobs) or "队列是空的"))
+        elif a.cmd == "show":
+            j = next((x for x in req("GET", "/api/jobs")["jobs"] if x["id"] == a.id), None)
+            if j is None:
+                raise CliError(f"没有任务 {a.id}")
+            print(fmt_job(j))
+            print("命令：\n" + "\n".join("  " + ln for ln in j["command"].splitlines()))
+            if j.get("output_tail"):
+                print("输出：\n" + j["output_tail"])
+        elif a.cmd == "cancel":
+            print(fmt_job(req("POST", f"/api/jobs/{urllib.parse.quote(a.id)}/cancel")))
+    except CliError as e:
+        print(f"错误：{e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

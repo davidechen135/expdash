@@ -54,6 +54,7 @@ class Poller:
             "last_try": None,
             "error": None,
             "stale": False,
+            "disk_warn_pct": s.disk_warn_pct,  # None = no disk warnings for this server
             "data": None,
         }
 
@@ -247,11 +248,11 @@ class Poller:
         self.store.add_sample(s.name, data)
 
     def _diff_events(self, s: ServerConfig, prev: dict | None, cur: dict) -> None:
-        warn = self.cfg.disk_warn_pct
+        warn = s.disk_warn_pct
         prev_disks = {d["path"]: d.get("pct") for d in (prev or {}).get("disks", [])}
         for d in cur["disks"]:
             pct = d.get("pct")
-            if pct is None:
+            if pct is None or warn is None:
                 continue
             before = prev_disks.get(d["path"])
             if pct >= warn and (before is None or before < warn):

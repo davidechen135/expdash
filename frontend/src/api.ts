@@ -92,6 +92,7 @@ export interface ServerState {
   last_try: number | null
   error: string | null
   stale: boolean
+  disk_warn_pct?: number | null  // per server; null = no disk warnings
   data: Snapshot | null
 }
 
@@ -662,6 +663,7 @@ export interface JobServer {
   idle: number[]
   workdirs: string[]
   projects: { name: string; root: string }[]
+  agent?: { state: 'starting' | 'connecting' | 'up' | 'down'; socket: string | null; skills: string[]; error: string | null; since: number } | null
 }
 export interface JobsInfo { jobs: Job[]; servers: Record<string, JobServer>; agent_auto: boolean; idle_seconds: number }
 export type JobIn = Pick<Job, 'server' | 'name' | 'workdir' | 'command' | 'gpus'> & { log?: string; note?: string }

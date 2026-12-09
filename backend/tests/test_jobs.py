@@ -2,6 +2,7 @@ import asyncio
 import os
 import subprocess
 import time
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 os.environ["EXPDASH_MOCK"] = "1"
@@ -150,34 +151,94 @@ def test_job_api(tmp_path, monkeypatch):
 
 
 def test_job_file_format_and_cli(tmp_path, monkeypatch, capsys):
+    import importlib.machinery
+    import importlib.util
+
     import pytest
 
-    from app import cli_jobs
+    from app.jobfile import JobFileError, parse_job_text
 
-    f = tmp_path / "a.job.yaml"
-    f.write_text("defaults: {server: b300, workdir: /data/alice/dial, gpus: 1}\njobs:\n"
-                 "  - {name: a, command: python t.py}\n  - {name: b, command: python t.py, gpus: 2, note: x}\n")
-    jobs = cli_jobs.load_jobs(str(f))
-    assert [(j["name"], j["gpus"], j["server"]) for j in jobs] == [("a", 1, "b300"), ("b", 2, "b300")]
+    jobs = parse_job_text("defaults: {server: b300, workdir: /data/alice/dial, gpus: 1}\njobs:\n"
+                          "  - {name: a, command: python t.py}\n  - {name: b, command: python t.py, gpus: 2, note: x}\n")
+    assert [(j["name"], j["gpus"], j["server"], j.get("note")) for j in jobs] == [("a", 1, "b300", None), ("b", 2, "b300", "x")]
     for bad, msg in (("server: b300\nname: a\nworkdir: /x\n", "缺少：command"),
                      ("server: b300\nname: a\nworkdir: /x\ncommand: y\nfoo: 1\n", "不认识的字段"),
                      ("jobs: [{name: a, server: s, workdir: /x, command: y}, {name: a, server: s, workdir: /x, command: y}]\n", "重复"),
-                     ("defaults: {}\njobs: []\nextra: 1\n", "顶层")):
-        f.write_text(bad)
-        with pytest.raises(cli_jobs.CliError, match=msg):
-            cli_jobs.load_jobs(str(f))
-    # submit validates every job before queuing any of them
-    f.write_text("defaults: {server: b300, workdir: /data/alice/dial}\njobs:\n  - {name: a, command: x}\n  - {name: b, command: y}\n")
-    calls = []
+                     ("defaults: {}\njobs: []\nextra: 1\n", "顶层"), ("- a\n- b\n", "映射"), ("server: [\n", "YAML")):
+        with pytest.raises(JobFileError, match=msg):
+            parse_job_text(bad)
 
-    def fake_req(method, path, body=None, **params):
-        calls.append((method, path, body and body["name"], params))
-        if params.get("dry_run") and body["name"] == "b":
-            raise cli_jobs.CliError("bad b")
-        return {**body, "id": "db:1", "status": "pending", "log": "/l", "would_need_approval": True}
-
-    monkeypatch.setattr(cli_jobs, "req", fake_req)
-    assert cli_jobs.main(["submit", str(f)]) == 1
-    assert all(c[3] == {"dry_run": "true"} for c in calls)  # nothing was queued
+    # the CLI shipped with the skill: stdlib only, finds expdash via the endpoint file
+    path = str(Path(__file__).resolve().parents[2] / "skills/expdash-queue/expdash-job")
+    loader = importlib.machinery.SourceFileLoader("expdash_job_cli", path)
+    cli = importlib.util.module_from_spec(importlib.util.spec_from_loader("expdash_job_cli", loader))
+    loader.exec_module(cli)
+    src = open(path).read()
+    assert "import yaml" not in src and "requests" not in src
+    monkeypatch.delenv("EXPDASH_URL", raising=False)
+    monkeypatch.setattr(cli, "HERE", str(tmp_path))
+    assert cli.endpoint() == "http://127.0.0.1:8787"
+    (tmp_path / "endpoint").write_text("unix:/home/x/.expdash/expdash.sock\n")
+    assert cli.endpoint() == "unix:/home/x/.expdash/expdash.sock"
     monkeypatch.setenv("CLAUDECODE", "1")
-    assert cli_jobs.client() == "agent"
+    assert cli.client() == "agent"
+
+
+def test_agent_gateway_only_exposes_the_queue(tmp_path, monkeypatch):
+    monkeypatch.setenv("EXPDASH_DATA", str(tmp_path))
+    import importlib
+
+    import app.config
+    import app.main
+    from app.gateway import build_gateway
+
+    importlib.reload(app.config)
+    importlib.reload(app.main)
+    web = {"X-Expdash-Client": "web"}
+    good = "server: b300\nname: gw_a\nworkdir: /data/alice/dial\ngpus: 1\ncommand: python t.py\n"
+    with TestClient(app.main.app) as c, TestClient(build_gateway(app.main.app)) as g:
+        # no header needed on the gateway, but everything is "agent"
+        r = g.post("/api/jobs/file", json={"text": good, "dry_run": True}).json()
+        assert r["jobs"][0]["would_need_approval"] and r["jobs"][0]["log"] == "/data/alice/dial/logs/gw_a.log"
+        assert g.get("/api/jobs").json()["jobs"] == []  # dry run queued nothing
+        a = g.post("/api/jobs/file", json={"text": good}).json()["jobs"][0]
+        assert a["status"] == "pending" and a["source"] == "agent"
+        # all-or-nothing: second job invalid -> nothing from the file is queued
+        two = "defaults: {server: b300, workdir: /data/alice/dial}\njobs:\n  - {name: ok1, command: x}\n  - {name: bad, command: y, workdir: /etc}\n"
+        r = g.post("/api/jobs/file", json={"text": two})
+        assert r.status_code == 400 and "bad" in r.json()["detail"]
+        assert [j["name"] for j in g.get("/api/jobs").json()["jobs"]] == ["gw_a"]
+        # what the gateway can't do
+        w = c.post("/api/jobs", json={"server": "b300", "name": "mine", "workdir": "/data/alice/dial", "command": "x"}, headers=web).json()
+        assert g.post(f"/api/jobs/{w['id']}/cancel").status_code == 403  # not an agent job
+        for method, path in (("POST", f"/api/jobs/{a['id']}/approve"), ("PUT", "/api/jobs/settings"), ("POST", "/api/jobs/pause"),
+                             ("POST", "/api/jobs/reorder"), ("DELETE", f"/api/jobs/{a['id']}"), ("GET", "/api/servers"),
+                             ("GET", "/api/fs/raw?server=b300&path=/data/alice/dial/README.md"), ("POST", "/api/assistant/chat"),
+                             ("GET", "/api/notes"), ("GET", "/docs")):
+            assert g.request(method, path).status_code in (404, 405), path
+        assert g.post(f"/api/jobs/{a['id']}/cancel").json()["status"] == "cancelled"
+
+
+def test_prepare_script_sets_up_socket_dir_and_skill(tmp_path, monkeypatch):
+    from app.tunnels import build_prepare_script, skill_payload
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / ".expdash").mkdir()
+    stale = tmp_path / ".expdash/expdash.sock"
+    import socket as _s
+
+    srv = _s.socket(_s.AF_UNIX)
+    srv.bind(str(stale))
+    srv.close()
+    script = build_prepare_script("~/.expdash", ["~/.claude/skills", "~/proj/.claude/skills"], lambda: skill_payload("unix:@@SOCK@@"))
+    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env={"HOME": str(tmp_path), "PATH": os.environ["PATH"]}).stdout
+    sock = str(tmp_path.resolve() / ".expdash/expdash.sock")
+    assert f"@@SOCK {sock}" in out and not stale.exists()  # stale socket removed so ssh -R can bind again
+    assert oct((tmp_path / ".expdash").stat().st_mode & 0o777) == "0o700"
+    for d in (".claude/skills", "proj/.claude/skills"):
+        k = tmp_path / d / "expdash-queue"
+        assert (k / "SKILL.md").read_text().startswith("---\nname: expdash-queue")
+        assert (k / "endpoint").read_text().strip() == f"unix:{sock}"
+        assert os.access(k / "expdash-job", os.X_OK)
+        r = subprocess.run([str(k / "expdash-job"), "list"], capture_output=True, text=True, env={"PATH": os.environ["PATH"]})
+        assert r.returncode == 1 and "连不上 expdash" in r.stderr and "不要自己 SSH" in r.stderr

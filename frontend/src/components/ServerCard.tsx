@@ -5,7 +5,8 @@ import { fmtAgo, fmtBytes, fmtPct, pct } from '../lib/format'
 import { GpuGrid } from './GpuGrid'
 import { Meter, StatusBadge } from './ui'
 
-export function ServerCard({ s, warnPct }: { s: ServerState; warnPct: number }) {
+export function ServerCard({ s, warnPct: globalWarn }: { s: ServerState; warnPct: number }) {
+  const warnPct = s.disk_warn_pct === undefined ? globalWarn : s.disk_warn_pct ?? undefined
   const d = s.data
   const memPct = d ? pct(d.host.mem_used, d.host.mem_total) : null
   return (

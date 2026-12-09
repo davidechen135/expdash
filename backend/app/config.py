@@ -60,6 +60,8 @@ class ServerConfig:
     workdirs: list[str] = field(default_factory=list)
     mine: MineRule = field(default_factory=MineRule)
     projects: list[Project] = field(default_factory=list)
+    agent: dict | None = None  # {socket_dir, skill_dirs}: let AI agents on this server queue jobs (see tunnels.py)
+    disk_warn_pct: float | None = 90  # per-server override of the global threshold; None (config: false) = no disk warnings
     launch: bool = False  # allow expdash's job queue to start jobs here (the only thing it ever writes to a server)
 
 
@@ -86,8 +88,10 @@ def load_config(path: str | os.PathLike | None = None) -> AppConfig:
         raise SystemExit(f"找不到配置文件 {p}。先运行 cp config.example.yaml config.yaml 再按注释修改，"
                          "或者用 ./start.sh --mock 看演示数据。")
     raw = yaml.safe_load(p.read_text()) or {}
+    global_warn = float(raw.get("disk_warn_pct", 90))
     servers = []
     for s in raw.get("servers", []):
+        w = s.get("disk_warn_pct", global_warn)
         mine = s.get("mine") or {}
         servers.append(
             ServerConfig(
@@ -99,6 +103,8 @@ def load_config(path: str | os.PathLike | None = None) -> AppConfig:
                 enabled=bool(s.get("enabled", True)),
                 disks=list(s.get("disks") or ["/"]),
                 workdirs=list(s.get("workdirs") or []),
+                agent=dict(s["agent"]) if isinstance(s.get("agent"), dict) else None,
+                disk_warn_pct=None if w is False or w is None else float(w),
                 launch=bool(s.get("launch", False)) and not s.get("enabled", True) is False,
                 mine=MineRule(user=mine.get("user"), path_contains=list(mine.get("path_contains") or [])),
                 projects=[
@@ -124,7 +130,7 @@ def load_config(path: str | os.PathLike | None = None) -> AppConfig:
         servers=servers,
         poll_interval_sec=float(raw.get("poll_interval_sec", 10)),
         history_retention_days=int(raw.get("history_retention_days", 7)),
-        disk_warn_pct=float(raw.get("disk_warn_pct", 90)),
+        disk_warn_pct=global_warn,
         ignore_gpu_procs=list(raw.get("ignore_gpu_procs") or []),
         runs_interval_sec=float(raw.get("runs_interval_sec", 30)),
         du_interval_min=float(raw.get("du_interval_min", 30)),

@@ -165,7 +165,10 @@ function ServerQueue({ name, s, jobs, idleSeconds, act }: { name: string; s: Job
     if (next.join() !== ids.join()) act(() => jobsApi.reorder(name, next))
   }
   return (
-    <Card title={<span className="flex items-center gap-2">{s.label || name}<span className="text-[12px] font-normal text-fg-3">{jobs.length ? `${jobs.length} 个在等` : '队列为空'}</span></span>}
+    <Card title={<span className="flex flex-wrap items-center gap-2">{s.label || name}<span className="text-[12px] font-normal text-fg-3">{jobs.length ? `${jobs.length} 个在等` : '队列为空'}</span>
+      {s.agent && <span title={s.agent.state === 'up' ? `服务器上的 Claude 可以排队\nsocket：${s.agent.socket}\nskill：${s.agent.skills.join('、')}` : s.agent.error ?? ''}
+        className={clsx('rounded px-1.5 py-0.5 text-[11px] font-normal', s.agent.state === 'up' ? 'bg-good/15 text-good-text' : s.agent.state === 'down' ? 'bg-critical/15 text-critical-text' : 'bg-surface-2 text-fg-3')}>
+        Agent 通道：{s.agent.state === 'up' ? '已连接' : s.agent.state === 'down' ? `断开${s.agent.error ? '（' + s.agent.error.slice(0, 40) + '）' : ''}` : '连接中'}</span>}</span>}
       actions={
         <div className="flex items-center gap-3">
           <GpuStrip s={s} idleSeconds={idleSeconds} />

@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 # expdash-job: queue training jobs in expdash from a terminal or an agent. `expdash-job -h` for help.
-set -euo pipefail
 src="${BASH_SOURCE[0]}"
 while [ -L "$src" ]; do d=$(cd -P "$(dirname "$src")" && pwd); src=$(readlink "$src"); [[ $src != /* ]] && src="$d/$src"; done
-ROOT=$(cd -P "$(dirname "$src")/.." && pwd)
-PY="$ROOT/backend/.venv/bin/python"
-[ -x "$PY" ] || { echo "expdash 还没装好：先在 $ROOT 运行一次 ./start.sh" >&2; exit 1; }
-exec "$PY" -I "$ROOT/backend/app/cli_jobs.py" "$@"
+exec python3 "$(cd -P "$(dirname "$src")/.." && pwd)/skills/expdash-queue/expdash-job" "$@"

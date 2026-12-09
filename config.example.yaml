@@ -8,7 +8,7 @@
 
 poll_interval_sec: 10        # 每台服务器的采集间隔
 history_retention_days: 7    # 本地 SQLite 历史保留天数
-disk_warn_pct: 90            # 磁盘使用率超过该值时产生告警
+disk_warn_pct: 90            # 磁盘使用率超过该值时产生告警（每台服务器也可以单独写 disk_warn_pct，false 表示不告警）
 runs_interval_sec: 30        # 任务扫描间隔
 du_interval_min: 30          # 项目目录占用空间（du）的统计间隔，低优先级运行
 stall_minutes: 30            # 运行中的任务日志超过这么久没更新，标记为"疑似卡住"
@@ -27,6 +27,9 @@ servers:
     ssh_hosts: [gpu1]                 # ~/.ssh/config 中的 Host 别名，按顺序尝试（可以写多条线路）
     disks: [/data, /home]             # 要监控使用率的挂载点
     workdirs: [/data/yourname/]       # 属于你的目录：文件浏览、预览只允许在这些目录里
+    # agent:                          # 可选（需要 launch: true）：让这台服务器上的 Claude 也能排队
+    #   socket_dir: ~/.expdash        #   expdash 运行时用 SSH 反向隧道把一个只能排队的接口连到这个目录里的 socket
+    #   skill_dirs: [~/.claude/skills]  # 每次启动把 expdash-queue skill 同步到这里
     # launch: true                    # 可选：允许「排队」页在 GPU 空闲时启动你的任务（只在 workdirs 里，不会停止任何进程）
     projects:                         # 任务发现：在 root 下的 log_dirs 里找 *.log / *.out
       - name: 我的项目
