@@ -78,13 +78,33 @@ def default_layout(p) -> dict[str, str]:
     return out
 
 
-def render_rules(cfg, s) -> str:
-    """The rules document for one server, as markdown (no markers)."""
+# how jobs get started depends on what the user allowed agents to do (Settings → Agent 权限)
+START_RULE = {
+    "approve": "启动：只通过平台排队启动（expdash-queue skill / `expdash-job submit`），等用户在「排队」页批准。不要自己 nohup / tmux / screen "
+               "启动长任务，不要手动挑 GPU、不要设 CUDA_VISIBLE_DEVICES。",
+    "auto": "启动：只通过平台排队启动（`expdash-job submit`），提交后直接进入队列（用户已设置不需要批准），GPU 空闲时自动启动。"
+            "不要自己 nohup / tmux / screen 启动长任务，不要手动挑 GPU、不要设 CUDA_VISIBLE_DEVICES。",
+    "direct": "启动：GPU 空闲时可以直接启动，不用排队、不用批准——首选 `expdash-job run <任务文件>`（平台立刻在空闲 GPU 上启动并记录）；"
+              "卡不够时用 `expdash-job submit` 排队。也可以自己启动（例如交互调试），但必须做到：实验名按平台命名；任务文件登记在 jobs/；"
+              "日志写到平台的日志目录，结果和 checkpoint 放到约定位置；只用当时空闲的 GPU（先用 nvidia-smi 确认），不碰别人的进程。"
+              "所有数据和实验都必须能在平台上看到。",
+}
+GPU_RULE = {
+    "approve": "GPU 是共享的：GPU 分配交给平台的排队（它会等卡真正空闲），不占用、不抢、不动别人的进程。",
+    "auto": "GPU 是共享的：GPU 分配交给平台的排队（它会等卡真正空闲），不占用、不抢、不动别人的进程。",
+    "direct": "GPU 是共享的：只用空闲的 GPU（`expdash-job run` 会替你检查），不抢正在用的卡，不动别人的进程；队列里有自己的任务在等卡时，先排队。",
+}
+
+
+def render_rules(cfg, s, mode: str = "approve") -> str:
+    """The rules document for one server, as markdown (no markers). `mode` = what agents may do (approve/auto/direct)."""
     g = getattr(cfg, "rules", None) or {}
     lines = [f"# 实验平台（expdash）使用规则 · {s.label}（{s.name}）", "",
              f"> 由 expdash 根据用户的平台配置生成（{time.strftime('%Y-%m-%d')}）。在这台机器上做实验必须遵守。"
              "不要手改这一段，下次同步会覆盖；规则不合适请告诉用户。", ""]
     for n, (key, title, generic) in enumerate(SECTIONS, 1):
+        generic = [START_RULE.get(mode, START_RULE["approve"]) if r.startswith("启动：") else
+                   GPU_RULE.get(mode, GPU_RULE["approve"]) if r.startswith("GPU 是共享的") else r for r in generic]
         rules = generic + _extra(g, key) + _extra(s.rules, key)
         if key == "files":
             rules = rules + [f"项目 {p.name}：{r}" for p in s.projects for r in _extra(p.rules, key)]
@@ -95,7 +115,9 @@ def render_rules(cfg, s) -> str:
     if s.role:
         lines.append(f"- 这台机器的用途：{s.role}")
     lines.append(f"- 可写目录：{'、'.join(f'`{w}`' for w in s.workdirs) or '无（只读）'}；其他位置只读。")
-    lines.append("- 能通过平台排队启动实验。" if s.launch else "- 这台机器不能通过平台启动实验，只能查看。")
+    lines.append(("- 能通过平台启动实验：GPU 空闲时可直接启动（`expdash-job run`），否则排队。" if mode == "direct" else
+                  "- 能通过平台排队启动实验" + ("（提交后直接排队）。" if mode == "auto" else "（提交后等用户批准）。"))
+                 if s.launch else "- 这台机器不能通过平台启动实验，只能查看。")
     lines += [f"- {r}" for r in _extra(s.rules, "scope")]
     lines.append("")
     for p in s.projects:
@@ -109,7 +131,8 @@ def render_rules(cfg, s) -> str:
         lines.append("")
     lines += [f"## {n + 1}. 怎么用平台", "",
               "- `expdash-job rules`：本文；`expdash-job servers`：能用的服务器、空闲 GPU、目录。",
-              "- 排队启动：按 expdash-queue skill 写 `jobs/<实验名>.job.yaml`，`expdash-job check` 再 `expdash-job submit`，等用户批准。",
+              "- 启动：按 expdash-queue skill 写 `jobs/<实验名>.job.yaml`，`expdash-job check` 再 `expdash-job submit` 排队"
+              + ("，等用户批准。" if mode == "approve" else "。") + ("GPU 空闲时也可以 `expdash-job run` 直接启动。" if mode == "direct" else ""),
               "- 查看：`expdash-job list` / `show <ID>`；用户在 expdash 网页的「任务」「结果」「曲线」页看同样的数据。",
               "- 连不上平台（「连不上 expdash」）：告诉用户，不要绕过平台自己启动。", ""]
     return "\n".join(lines)

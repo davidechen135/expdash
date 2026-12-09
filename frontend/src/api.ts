@@ -665,7 +665,8 @@ export interface JobServer {
   projects: { name: string; root: string }[]
   agent?: { state: 'starting' | 'connecting' | 'up' | 'down'; socket: string | null; skills: string[]; error: string | null; since: number } | null
 }
-export interface JobsInfo { jobs: Job[]; servers: Record<string, JobServer>; agent_auto: boolean; idle_seconds: number }
+export interface JobsInfoMode { agent_mode?: 'approve' | 'auto' | 'direct' }
+export interface JobsInfo extends JobsInfoMode { jobs: Job[]; servers: Record<string, JobServer>; agent_auto: boolean; idle_seconds: number }
 export type JobIn = Pick<Job, 'server' | 'name' | 'workdir' | 'command' | 'gpus'> & { log?: string; note?: string }
 
 async function jobReq<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -688,4 +689,34 @@ export const jobsApi = {
   reorder: (server: string, ids: string[]) => jobReq<{ ok: boolean }>('POST', '/api/jobs/reorder', { server, ids }),
   pause: (server: string, paused: boolean) => jobReq<{ ok: boolean }>('POST', '/api/jobs/pause', { server, paused }),
   settings: (agent_auto: boolean) => jobReq<{ agent_auto: boolean }>('PUT', '/api/jobs/settings', { agent_auto }),
+}
+
+// Settings page: agent permissions, safety boundaries, platform rules / CLAUDE.md (web only)
+export type AgentMode = 'approve' | 'auto' | 'direct'
+export interface Boundary { workdirs: string[]; launch: boolean; scope: string[]; readonly: Record<string, string[]> }
+export interface PlatformServer extends Boundary {
+  label: string
+  enabled: boolean
+  local: boolean
+  projects: { name: string; root: string }[]
+  config: Boundary
+  overridden: boolean
+  memory_files: string[]
+  skill_dirs: string[]
+  rules_md: string
+  rules_custom: boolean
+  agent_channel: JobServer['agent']
+}
+export interface PlatformInfo { agent_mode: AgentMode; servers: Record<string, PlatformServer> }
+const sv = (n: string) => `/api/platform/servers/${encodeURIComponent(n)}`
+export const platformApi = {
+  get: () => jobReq<PlatformInfo>('GET', '/api/platform'),
+  setMode: (mode: AgentMode) => jobReq<{ agent_mode: AgentMode }>('PUT', '/api/platform/agent_mode', { mode }),
+  setBoundary: (n: string, b: Boundary) => jobReq<PlatformServer>('PUT', `${sv(n)}/boundary`, b),
+  resetBoundary: (n: string) => jobReq<PlatformServer>('DELETE', `${sv(n)}/boundary`),
+  setRules: (n: string, markdown: string | null) => jobReq<PlatformServer>('PUT', `${sv(n)}/rules`, { markdown }),
+  push: (n: string) => jobReq<{ written: string[]; errors: string[] }>('POST', `${sv(n)}/push`),
+  readMemory: (n: string, path: string) => jobReq<{ path: string; exists: boolean; content: string }>('GET', `${sv(n)}/memory?path=${encodeURIComponent(path)}`),
+  writeMemory: (n: string, path: string, content: string) =>
+    jobReq<{ ok: boolean; rules_changed: boolean; info: PlatformServer }>('PUT', `${sv(n)}/memory`, { path, content }),
 }

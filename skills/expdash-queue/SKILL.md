@@ -30,8 +30,14 @@ submitted by an agent must have a `note` (purpose, what it's compared with, what
 2. **Run `expdash-job rules` and `expdash-job servers` first.** It lists the servers that accept jobs, their GPUs (which are idle now),
    the `workdirs` you may use and the projects. Only those servers and directories work.
 3. **Write a job file, `check` it, then `submit` it.** Show the user the file (or summarise it) before submitting.
-4. **Submitted jobs wait for the user's approval** on the 排队 page (unless they switched that off). Tell them so,
-   with the job ids. Don't approve, re-submit or work around it.
+4. **What happens after submitting depends on the user's Settings** (`expdash-job servers` prints it as "Agent 权限"):
+   - 提交后要批准 — jobs wait for approval on the 排队 page. Tell the user, with the job ids; don't work around it.
+   - 提交后直接排队 — jobs go straight into the queue.
+   - 空闲时直接启动 — you may also start jobs right away when enough GPUs are idle: `expdash-job run FILE`
+     (`--check` first). It refuses if GPUs aren't idle or the user's own queue has jobs waiting — then `submit`.
+     `expdash-job rules` says what else is allowed in this mode; whatever you start, everything must be stored the
+     platform's way (names, job file, log, results, checkpoints).
+   Only the user can change this, on the expdash Settings page.
 5. **Never invent results.** After submitting, the job hasn't run. Report status from `expdash-job show/list`, and
    read results later from the log / result files (the job shows up in expdash's 任务 page under its log).
 6. **Cancel only what you queued, and only if the user wants it** (`expdash-job cancel ID`, works only before it starts).
@@ -79,6 +85,7 @@ expdash-job rules [SERVER]          # 实验平台使用规则 for this server (
 expdash-job servers                 # what you can use, idle GPUs, queue length
 expdash-job check  jobs/x.job.yaml  # validate only (server-side checks too); queues nothing
 expdash-job submit jobs/x.job.yaml  # queue; prints ids, status (pending = waiting for approval)
+expdash-job run [--check] jobs/x.job.yaml  # start now on idle GPUs, no queue — only if the user allowed it
 expdash-job list [--server b300] [--json]
 expdash-job show db:42              # status, why it's waiting, log path, error/output if it failed to start
 expdash-job cancel db:42            # only before it starts

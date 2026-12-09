@@ -83,9 +83,27 @@ def build_prepare_script(socket_dir: str, skill_dirs: list[str], files_for, serv
     return "\n".join(lines) + "\n"
 
 
+def build_rules_script(skill_dirs: list[str], memory_files: list[str], rules_md: str) -> str:
+    """Push the rules now (Settings → 推送到服务器): RULES.md in each skill dir, the expdash block in each CLAUDE.md."""
+    from .platform_rules import BEGIN, END, managed_block
+
+    lines = []
+    b64 = base64.b64encode(rules_md.encode()).decode()
+    for sd in skill_dirs:
+        lines += [f"k={_q(sd)}/expdash-queue",
+                  f"mkdir -p -- \"$k\" && printf %s '{b64}' | base64 -d > \"$k/.RULES.md.tmp\" && mv -f -- \"$k/.RULES.md.tmp\" \"$k/RULES.md\""
+                  f" && echo \"@@RULES $k/RULES.md\" || echo \"@@ERR $k\""]
+    py = _MERGE_PY % (BEGIN, END)
+    blk = base64.b64encode(managed_block(rules_md).encode()).decode()
+    for m in memory_files:
+        lines.append(f"python3 -c {_q(py)} {_q(m)} '{blk}' || echo \"@@ERR {m}\"")
+    return "\n".join(lines) + "\n"
+
+
 class Tunnels:
-    def __init__(self, cfg, poller, port: int):
+    def __init__(self, cfg, poller, port: int, rules_for=None):
         self.cfg, self.poller, self.port = cfg, poller, port
+        self.rules_for = rules_for  # server -> rules markdown (Settings may have edited it)
         self.status: dict[str, dict] = {}
         self._tasks: list[asyncio.Task] = []
         self._procs: dict[str, asyncio.subprocess.Process] = {}
@@ -115,7 +133,7 @@ class Tunnels:
         skill_dirs = [norm_path(d, "skill_dir") for d in agent.get("skill_dirs") or []]
         from .platform_rules import managed_block, render_rules
 
-        rules_md = render_rules(self.cfg, s)
+        rules_md = self.rules_for(s) if self.rules_for else render_rules(self.cfg, s)
         memory = [(norm_path(m, "memory_file"), managed_block(rules_md)) for m in agent.get("memory_files") or []]
         script = build_prepare_script(sock_dir, skill_dirs, lambda: {**skill_payload("unix:@@SOCK@@"), "RULES.md": rules_md.encode()},
                                       server=s.name, memory=memory)

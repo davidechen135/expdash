@@ -293,3 +293,110 @@ def test_platform_rules_render_merge_and_enforce(tmp_path, monkeypatch):
         assert g.post("/api/jobs?dry_run=true", json=base).status_code == 200
         rules = g.get("/api/rules", params={"server": "b300"}).json()["markdown"]
         assert "实验平台（expdash）使用规则" in rules and g.get("/api/rules", params={"server": "nope"}).status_code == 404
+
+
+def test_run_now_uses_idle_gpus_and_never_jumps_the_queue():
+    from app.jobs import JobError
+
+    gpus = [{"index": i, "util": 0, "mem_used": 300} for i in range(3)]
+    gpus[2].update(util=90)
+    state = {"status": "online", "stale": False, "last_ok": time.time(), "data": {"gpus": gpus, "gpu_procs": []}}
+    launched = []
+
+    async def exec_(s, script, timeout=60):
+        launched.append(script)
+        return "@@LOG /x/r.log\n@@PID 7\n@@ALIVE\n"
+
+    server = NS(name="g", enabled=True, launch=True, workdirs=["/x"])
+    store = FakeStore([])
+
+    def add(name, gpus):
+        def create():
+            jid = f"db:{len(store.d) + 1}"
+            store.d[jid] = {"server": "g", "name": name, "workdir": "/x", "command": "true", "log": f"/x/{name}.log",
+                            "gpus": gpus, "status": "launching", "created": len(store.d) + 1}
+            return [next(j for j in q.jobs() if j["id"] == jid)]
+        return create
+
+    q = JobQueue(NS(state={"g": state}, exec=exec_, refresh_runs=lambda n: None), store, NS(servers=[server], poll_interval_sec=10))
+    # idle right now (no 2-minute wait): GPUs 0 and 1
+    out = asyncio.run(q.run_now(server, 2, add("r1", 2)))
+    assert out[0]["status"] == "launched" and out[0]["gpu_ids"] == [0, 1] and "CUDA_VISIBLE_DEVICES=0,1 " in launched[0]
+    # those two are now reserved -> not enough for another
+    try:
+        asyncio.run(q.run_now(server, 1, add("r2", 1)))
+        raise AssertionError("should refuse")
+    except JobError as e:
+        assert "空闲的 GPU 只有 0 张" in str(e)
+    assert [j["name"] for j in q.jobs()] == ["r1"]  # nothing stored when refused
+    # a queued job of the user's own is waiting -> direct start would jump it
+    store.d["db:9"] = {"server": "g", "name": "waiting", "workdir": "/x", "command": "true", "log": "/x/w.log", "gpus": 0,
+                       "status": "queued", "created": 9}
+    try:
+        asyncio.run(q.run_now(server, 0, add("r3", 0)))
+        raise AssertionError("should refuse")
+    except JobError as e:
+        assert "插队" in str(e)
+
+
+def test_settings_page_controls_agents(tmp_path, monkeypatch):
+    monkeypatch.setenv("EXPDASH_DATA", str(tmp_path))
+    import importlib
+
+    import app.config
+    import app.main
+    from app.gateway import build_gateway
+
+    importlib.reload(app.config)
+    importlib.reload(app.main)
+    web, agent = {"X-Expdash-Client": "web"}, {"X-Expdash-Client": "agent"}
+    job = "server: b300\nname: d1\nworkdir: /data/alice/dial\ncommand: x\nnote: t\n"
+    with TestClient(app.main.app) as c, TestClient(build_gateway(app.main.app)) as g:
+        info = c.get("/api/platform", headers=web).json()
+        assert info["agent_mode"] == "approve" and "实验平台（expdash）使用规则" in info["servers"]["b300"]["rules_md"]
+        # only the web page can read or change any of it
+        for method, path, body in (("GET", "/api/platform", None), ("PUT", "/api/platform/agent_mode", {"mode": "direct"}),
+                                   ("PUT", "/api/platform/servers/b300/boundary", {"workdirs": ["/"], "launch": True}),
+                                   ("PUT", "/api/platform/servers/b300/rules", {"markdown": "x"})):
+            assert c.request(method, path, json=body, headers=agent).status_code == 403
+            assert g.request(method, path, json=body).status_code in (404, 405)
+        # agents can't start directly until the user allows it
+        assert g.post("/api/jobs/run", json={"text": job, "dry_run": True}).status_code == 403
+        assert "提交后等用户批准" in g.get("/api/rules", params={"server": "b300"}).json()["markdown"]
+        assert c.put("/api/platform/agent_mode", json={"mode": "direct"}, headers=web).json()["agent_mode"] == "direct"
+        r = g.post("/api/jobs/run", json={"text": job, "dry_run": True})
+        assert r.status_code == 200 and "idle_now" in r.json()
+        assert "`expdash-job run`" in g.get("/api/rules", params={"server": "b300"}).json()["markdown"]
+        assert g.post("/api/jobs/file", json={"text": job}).json()["jobs"][0]["status"] == "queued"  # no approval in auto/direct
+        # boundary: edits apply immediately and are validated
+        assert c.put("/api/platform/servers/b300/boundary", json={"workdirs": ["/"], "launch": True}, headers=web).status_code == 400
+        b = c.put("/api/platform/servers/b300/boundary", headers=web,
+                  json={"workdirs": ["/data/alice/other"], "launch": True, "scope": ["只用 other"], "readonly": {"DIAL 复现": ["DIAL/"]}}).json()
+        assert b["overridden"] and b["workdirs"] == ["/data/alice/other"] and "只用 other" in b["rules_md"]
+        r = g.post("/api/jobs/file", json={"text": job.replace("d1", "d2"), "dry_run": True})
+        assert r.status_code == 400 and "/data/alice/other" in r.json()["detail"]  # old workdir is now outside
+        assert c.delete("/api/platform/servers/b300/boundary", headers=web).json()["workdirs"] == ["/data/alice/"]
+        # hand-edited rules replace the generated ones (also through the gateway), and can be reset
+        c.put("/api/platform/servers/b300/rules", json={"markdown": "# 我的规则"}, headers=web)
+        assert g.get("/api/rules", params={"server": "b300"}).json()["markdown"] == "# 我的规则"
+        assert c.put("/api/platform/servers/b300/rules", json={"markdown": "<!-- expdash:rules begin -->"}, headers=web).status_code == 400
+        assert not c.put("/api/platform/servers/b300/rules", json={"markdown": None}, headers=web).json()["rules_custom"]
+        # CLAUDE.md editing is limited to the configured memory files
+        assert c.get("/api/platform/servers/b300/memory", params={"path": "/etc/passwd"}, headers=web).status_code == 403
+        assert c.put("/api/platform/servers/b300/memory", json={"path": "~/.bashrc", "content": "x"}, headers=web).status_code == 403
+
+
+def test_memory_file_scripts_roundtrip(tmp_path):
+    from app.platform_settings import _read_script, _write_script, split_block
+    from app.platform_rules import managed_block
+
+    env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"]}
+    sh = lambda s: subprocess.run(["sh", "-s"], input=s, capture_output=True, text=True, env=env).stdout  # noqa: E731  (like poller.exec: script on stdin)
+    assert "@@NONE" in sh(_read_script("~/p/CLAUDE.md"))
+    big = "# 我的\n" + "x" * 150_000 + "\n" + managed_block("规则 v2")  # bigger than one argv string allows
+    assert "@@WROTE" in sh(_write_script("~/p/CLAUDE.md", big))
+    import base64
+
+    out = sh(_read_script("~/p/CLAUDE.md"))
+    got = base64.b64decode(out.split("@@FILE", 1)[1].strip()).decode()
+    assert got == big and split_block(got) == "规则 v2"

@@ -123,12 +123,12 @@ def _enrich(request: Request, jobs: list[dict]) -> list[dict]:
 
 
 def rules_for(request: Request, server: str) -> dict:
-    from .platform_rules import render_rules
+    from .platform_settings import effective_rules  # generated for the current agent mode, or hand-edited in Settings
 
     s = request.app.state.cfg.server(server)
     if s is None or not s.enabled:
         raise HTTPException(404, f"没有服务器 {server}")
-    return {"server": s.name, "markdown": render_rules(request.app.state.cfg, s)}
+    return {"server": s.name, "markdown": effective_rules(request.app.state, s)}
 
 
 @router.get("/api/rules")
@@ -148,7 +148,55 @@ def list_jobs(request: Request, _kind: str = Depends(client_kind)):
                                "idle": st["idle"], "workdirs": s.workdirs,
                                "projects": [{"name": p.name, "root": p.root} for p in s.projects],
                                "agent": getattr(request.app.state, "tunnels", None) and request.app.state.tunnels.status.get(s.name)}
-    return {"jobs": _enrich(request, q.jobs()), "servers": servers, "agent_auto": q.agent_auto(), "idle_seconds": IDLE_SECONDS}
+    return {"jobs": _enrich(request, q.jobs()), "servers": servers, "agent_auto": q.agent_auto(), "agent_mode": q.agent_mode(), "idle_seconds": IDLE_SECONDS}
+
+
+def _check_file(request: Request, body, kind: str) -> list[dict]:
+    from .jobfile import JobFileError, parse_job_text
+
+    try:
+        items = parse_job_text(body.text)
+    except JobFileError as e:
+        raise HTTPException(400, str(e))
+    checked = []
+    for it in items:
+        try:
+            checked.append(_validate(request, JobIn(**it), kind))
+        except HTTPException as e:
+            raise HTTPException(e.status_code, f"{it['name']}：{e.detail}" if len(items) > 1 else e.detail)
+        except ValueError as e:  # pydantic
+            raise HTTPException(400, f"{it['name']}：{e}")
+    return checked
+
+
+async def run_file_as(request: Request, body, kind: str):
+    """Start the job(s) in a file right now on idle GPUs, skipping the queue. Agents only when the user chose
+    「空闲时直接启动」in Settings; people (web / cli) always."""
+    q = _q(request)
+    if kind == "agent" and q.agent_mode() != "direct":
+        raise HTTPException(403, "用户没有允许 Agent 直接启动（设置 → Agent 权限）；请用 submit 排队")
+    checked = _check_file(request, body, kind)
+    if len({c["server"] for c in checked}) != 1:
+        raise HTTPException(400, "一次直接启动的任务要在同一台服务器上")
+    s = request.app.state.cfg.server(checked[0]["server"])
+    if body.dry_run:
+        state = q.gpu_state(s.name)
+        return {"jobs": [{**c, "status": "dry_run"} for c in checked], "idle_now": state["idle_now"],
+                "need": sum(c["gpus"] for c in checked)}
+    store = request.app.state.store
+
+    def create() -> list[dict]:  # called by run_now under the queue lock, after its checks pass
+        orders = [j.get("order", 0) for j in q.jobs()]
+        base = max(orders) if orders else 0
+        ids = [store.add_doc("job", {**c, "status": "launching", "order": base + 1 + i, "source": kind,
+                                     "submitted_at": time.time(), "direct": True}) for i, c in enumerate(checked)]
+        return [q.get(i) for i in ids]
+
+    try:
+        started = await q.run_now(s, sum(c["gpus"] for c in checked), create)
+    except JobError as e:
+        raise HTTPException(409, str(e))
+    return {"jobs": _enrich(request, started)}
 
 
 def _queue(request: Request, data: dict, kind: str) -> dict:
@@ -180,24 +228,16 @@ class JobFileIn(BaseModel):
 
 def add_file_as(request: Request, body: JobFileIn, kind: str):
     """A whole *.job.yaml: every job is validated before any is queued."""
-    from .jobfile import JobFileError, parse_job_text
-
-    try:
-        items = parse_job_text(body.text)
-    except JobFileError as e:
-        raise HTTPException(400, str(e))
-    checked = []
-    for i, it in enumerate(items, 1):
-        try:
-            checked.append(_validate(request, JobIn(**it), kind))
-        except HTTPException as e:
-            raise HTTPException(e.status_code, f"{it['name']}：{e.detail}" if len(items) > 1 else e.detail)
-        except ValueError as e:  # pydantic
-            raise HTTPException(400, f"{it['name']}：{e}")
+    checked = _check_file(request, body, kind)
     if body.dry_run:
         auto = kind == "web" or _q(request).agent_auto()
         return {"jobs": [{**c, "status": "dry_run", "would_need_approval": not auto} for c in checked]}
     return {"jobs": [_queue(request, c, kind) for c in checked]}
+
+
+@router.post("/api/jobs/run")
+async def run_file(request: Request, body: JobFileIn, kind: str = Depends(client_kind)):
+    return await run_file_as(request, body, kind)
 
 
 @router.post("/api/jobs/file")
@@ -276,12 +316,12 @@ def pause(request: Request, body: Pause, _kind: str = Depends(client_kind)):
 
 
 class Settings(BaseModel):
-    agent_auto: bool
+    agent_auto: bool  # older switch on the 排队 page; same as agent_mode approve / auto
 
 
 @router.put("/api/jobs/settings")
 def settings(request: Request, body: Settings, kind: str = Depends(client_kind)):
     if kind != "web":
         raise HTTPException(403, "只能在 expdash 页面上修改")
-    request.app.state.store.set_kv("jobs_agent_auto", "1" if body.agent_auto else "0")
+    request.app.state.store.set_kv("agent_mode", "auto" if body.agent_auto else "approve")
     return {"agent_auto": body.agent_auto}

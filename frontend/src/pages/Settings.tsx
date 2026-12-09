@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, m4Api } from '../api'
 import { PageHeader } from '../components/Layout'
+import { PlatformSettings } from '../components/PlatformSettings'
 import { Button, Card, StatusBadge } from '../components/ui'
 
 export function Settings() {
@@ -56,11 +57,13 @@ export function Settings() {
             </table>
           </div>
         </Card>
-        <Card title="安全边界">
+        <PlatformSettings />
+        <Card title="平台本身">
           <ul className="list-disc space-y-1 pl-5 text-[13px] text-fg-2">
-            <li>后端只监听 127.0.0.1，局域网内其他机器访问不到。</li>
+            <li>后端只监听 127.0.0.1，局域网内其他机器访问不到。上面这些设置只能在这个页面修改，Agent 通道改不了。</li>
             <li>SSH 使用你的 <code className="font-mono">~/.ssh/config</code> 和密钥，<code className="font-mono">BatchMode=yes</code>，不会弹出或保存密码。</li>
-            <li>服务器上只执行固定的只读命令（nvidia-smi、ps、df、find、head/tail/awk/grep、低优先级 du、读取 /proc），不安装任何东西，不终止任何进程，不写任何文件。</li>
+            <li>采集只执行固定的只读命令（nvidia-smi、ps、df、find、head/tail/awk/grep、低优先级 du、读取 /proc），不安装任何东西，不终止任何进程。</li>
+            <li>会写服务器的只有：在允许启动的机器上启动任务（只在可写目录里）；Agent 通道的 socket、skill 文件和 CLAUDE.md 里的 expdash 区块，以及你在这里编辑并保存的 CLAUDE.md。</li>
             <li>笔记、通知设置、任务历史只保存在本机的 SQLite 里。桌面通知用本机的 notify-send，不会发到任何外部服务。</li>
           </ul>
         </Card>

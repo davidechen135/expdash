@@ -1,7 +1,8 @@
 """Agent gateway: a second, tiny HTTP listener that the SSH reverse tunnels point at.
 
 Agents on the servers reach expdash only through this. It exposes the job queue and the platform rules and nothing else — list, validate,
-submit (always as source "agent", so it waits for approval unless the user turned that off) and cancel agent jobs.
+submit (always as source "agent", so it waits for approval unless the user turned that off), start right away on idle
+GPUs (only if the user allowed it in Settings) and cancel agent jobs.
 No approving, no settings, no file reading, no assistant, no notes or boards. Listens on 127.0.0.1 only.
 """
 from __future__ import annotations
@@ -37,6 +38,10 @@ def build_gateway(main_app) -> FastAPI:
     @gw.post("/api/jobs/file")
     def add_file(request: Request, body: api_jobs.JobFileIn):
         return api_jobs.add_file_as(request, body, KIND)
+
+    @gw.post("/api/jobs/run")
+    async def run_file(request: Request, body: api_jobs.JobFileIn):
+        return await api_jobs.run_file_as(request, body, KIND)  # refused unless the user allowed direct starts
 
     @gw.get("/api/rules")
     def rules(request: Request, server: str):

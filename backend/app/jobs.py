@@ -184,8 +184,13 @@ class JobQueue:
     def set_paused(self, server: str, paused: bool) -> None:
         self.store.set_kv(f"jobs_paused:{server}", "1" if paused else "0")
 
-    def agent_auto(self) -> bool:
-        return self.store.get_kv("jobs_agent_auto") == "1"
+    def agent_mode(self) -> str:
+        from .platform_settings import agent_mode
+
+        return agent_mode(self.store)
+
+    def agent_auto(self) -> bool:  # agent jobs skip approval
+        return self.agent_mode() != "approve"
 
     # -- GPU state
     def gpu_state(self, server: str, now: float | None = None) -> dict:
@@ -211,9 +216,34 @@ class JobQueue:
             else:
                 since.pop(i, None)
             idle_for = now - since[i] if i in since else 0
-            gpus.append({"index": i, "idle_for": round(idle_for), "reserved": i in res})
+            gpus.append({"index": i, "idle_for": round(idle_for), "reserved": i in res, "idle_now": i in since})
         idle = [g["index"] for g in gpus if g["idle_for"] >= IDLE_SECONDS and not g["reserved"]]
-        return {"online": True, "gpus": gpus, "idle": idle}
+        return {"online": True, "gpus": gpus, "idle": idle,
+                "idle_now": [g["index"] for g in gpus if g["idle_now"] and not g["reserved"]]}
+
+    async def run_now(self, s, need: int, create) -> list[dict]:
+        """Start jobs right away on GPUs that are idle at this moment (no 2-minute wait, no queue). Refused if the
+        server is offline, its own queue has jobs waiting, or there aren't `need` idle GPUs. `create()` stores the
+        jobs (only once the checks pass) and returns them."""
+        async with self._lock:
+            state = self.gpu_state(s.name)
+            if not state["online"]:
+                raise JobError(f"{s.name} 现在连不上，无法确认 GPU 空闲；请用 submit 排队")
+            if self.paused(s.name):
+                raise JobError(f"{s.name} 的队列被用户暂停了，现在不启动新任务")
+            waiting = [j for j in self.jobs() if j["server"] == s.name and j["status"] == "queued"]
+            if waiting:
+                raise JobError(f"{s.name} 的队列里还有 {len(waiting)} 个任务在等，直接启动会插队；请用 submit 排队")
+            idle = list(state["idle_now"])
+            if need > len(idle):
+                raise JobError(f"{s.name} 现在空闲的 GPU 只有 {len(idle)} 张（{idle or '无'}），需要 {need} 张；请用 submit 排队")
+            out = []
+            for j in create():
+                n = int(j.get("gpus", 0))
+                ids, idle = idle[:n], idle[n:]
+                await self.launch(s, j, ids)
+                out.append(self.get(j["id"]))
+            return out
 
     # -- loop
     def start(self) -> None:

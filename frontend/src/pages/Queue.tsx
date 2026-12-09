@@ -56,10 +56,9 @@ export function Queue() {
       ))}
       {d && servers.length > 0 && (
         <Card title="已处理" actions={
-          <label className="flex items-center gap-1.5 text-[12px] text-fg-2" title="Agent 或命令行（expdash-job）提交的任务默认要在这里点「批准」才进入队列">
-            <input type="checkbox" checked={d.agent_auto} onChange={(e) => act.mutate(() => jobsApi.settings(e.target.checked))} />
-            Agent / 命令行提交的任务不用批准，直接排队
-          </label>}>
+          <Link to="/settings#agent" className="text-[12px] text-fg-2 hover:text-fg hover:underline" title="在设置里修改">
+            Agent 权限：{{ approve: '提交后要批准', auto: '提交后直接排队', direct: '空闲时可直接启动' }[d.agent_mode ?? (d.agent_auto ? 'auto' : 'approve')]}
+          </Link>}>
           {!history.length ? <Empty>还没有启动过任务</Empty> : (
             <ul className="divide-y divide-line">
               {history.map((j) => <HistoryRow key={j.id} j={j} onForget={() => act.mutate(() => jobsApi.forget(j.id))} />)}

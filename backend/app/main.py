@@ -49,7 +49,10 @@ async def lifespan(app: FastAPI):
     from .gateway import gateway_port, serve_gateway
     from .tunnels import Tunnels
 
-    tunnels = Tunnels(cfg, poller, gateway_port())
+    from .platform_settings import apply_boundaries, effective_rules
+
+    apply_boundaries(cfg, store)  # Settings-page overrides of config.yaml
+    tunnels = Tunnels(cfg, poller, gateway_port(), rules_for=lambda s: effective_rules(app.state, s))
     app.state.tunnels = tunnels
     gw_task = None
     if not MOCK and tunnels.servers():
@@ -95,6 +98,9 @@ from .assistant_cc import router as assistant_cc_router  # noqa: E402
 app.include_router(assistant_cc_router)
 
 from .api_jobs import router as jobs_router  # noqa: E402
+from .platform_settings import router as platform_router  # noqa: E402
+
+app.include_router(platform_router)
 
 app.include_router(jobs_router)
 

@@ -5,6 +5,7 @@
     expdash-job servers                    servers that accept jobs, their idle GPUs, workdirs and projects
     expdash-job check  FILE.job.yaml       validate a job file; queues nothing
     expdash-job submit FILE.job.yaml       queue the job(s) in the file (all are validated first)
+    expdash-job run    FILE.job.yaml       start them now on idle GPUs, no queue (agents: only if the user allowed it)
     expdash-job list   [--server NAME] [--json]
     expdash-job show   ID                  one job: status, why it waits, log, error
     expdash-job cancel ID                  cancel a job that hasn't started (running jobs are never touched)
@@ -123,6 +124,9 @@ def main(argv=None) -> int:
     sub.add_parser("servers")
     for name in ("check", "submit"):
         sub.add_parser(name).add_argument("file")
+    rp = sub.add_parser("run")
+    rp.add_argument("file")
+    rp.add_argument("--check", action="store_true", help="only check that it could start now")
     lp = sub.add_parser("list")
     lp.add_argument("--server")
     lp.add_argument("--json", action="store_true")
@@ -147,7 +151,9 @@ def main(argv=None) -> int:
                     print(f"  项目：{p['name']}  {p['root']}")
                 queued = [j for j in info["jobs"] if j["server"] == name and j["status"] in ("pending", "queued")]
                 print(f"  排队中：{len(queued)} 个")
-            print("Agent/命令行提交的任务：" + ("直接排队" if info["agent_auto"] else "需要用户在 expdash 页面上批准"))
+            mode = info.get("agent_mode") or ("auto" if info["agent_auto"] else "approve")
+            print("Agent 权限：" + {"approve": "提交后要等用户在 expdash 页面上批准", "auto": "提交后直接排队（不用批准）",
+                                     "direct": "提交后直接排队；GPU 空闲时可以 expdash-job run 直接启动"}[mode])
         elif a.cmd in ("check", "submit"):
             res = req("POST", "/api/jobs/file", {"text": read_file(a.file), "dry_run": a.cmd == "check"})
             for j in res["jobs"]:
@@ -155,6 +161,15 @@ def main(argv=None) -> int:
                     print(f"OK  {j['server']} {j['name']}：{j['gpus']} 张卡，目录 {j['workdir']}，日志 {j['log']}"
                           + ("（提交后需要用户批准）" if j.get("would_need_approval") else ""))
                 else:
+                    print(fmt_job(j))
+        elif a.cmd == "run":
+            res = req("POST", "/api/jobs/run", {"text": read_file(a.file), "dry_run": a.check})
+            if a.check:
+                ok = res["need"] <= len(res["idle_now"])
+                print(f"{'可以' if ok else '现在不能'}直接启动：需要 {res['need']} 张卡，空闲 {res['idle_now'] or '无'}"
+                      + ("" if ok else "（可以用 submit 排队）"))
+            else:
+                for j in res["jobs"]:
                     print(fmt_job(j))
         elif a.cmd == "list":
             jobs = [j for j in req("GET", "/api/jobs")["jobs"] if not a.server or j["server"] == a.server]
