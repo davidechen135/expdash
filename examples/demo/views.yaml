@@ -1,0 +1,65 @@
+# 视图：对某一类结果文件的固定展示方式。符合 match 的结果文件会自动套用。
+# 在"结果"页对比时调好的设置也可以"保存为视图"（存在本机数据库里）。改完这个文件不用重启。
+#
+# 字段：
+#   match:          哪些结果适用（都写了就都要满足）
+#     path:         路径正则
+#     table:        必须有这张表
+#     scalar:       必须有这个数值
+#   table / column: 重点对比哪张表的哪一列
+#   row_key_strip:  对齐行名前去掉的部分（正则），比如不同文件里任务名前后缀不一样
+#   groups:         按行名分组求平均（正则，按顺序第一个匹配的组）；group_column：按某一列的值分组
+#   total_scalar:   "全部"一行在没有逐行数值时用的数
+#   unit:           ratio（显示成百分比）、ms、s、% 或空
+#   better:         higher / lower，决定差值的好坏方向
+#   threshold:      {value: 0.05, mode: abs}（绝对差）或 {value: 10, mode: rel}（相对差 %），超过就标出来
+#   references:     默认带上的参照值（references.yaml 或页面上保存的名字）
+#   scalars:        重点关注的数值（留空就显示全部）
+
+views:
+  - id: dial-sim-eval
+    name: DIAL 仿真评测成功率
+    description: RoboCasa GR1 Tabletop id 划分 24 个任务；results.json 和评测日志里的逐任务成功率
+    match: {table: tasks}
+    table: tasks
+    column: value
+    row_key_strip: ['^gr1_unified[./]', '_GR1ArmsAndWaistFourierHands_Env$']
+    groups:      # scalar：只有类别平均、没有逐任务数值的来源（如论文）用这个数
+      - {name: Articulated, match: 'Close$', scalar: average_success_rate.PnPClose}
+      - {name: Pick & Place, match: '.', scalar: average_success_rate.PnPOnly}
+    total_scalar: average_success_rate.overall
+    unit: ratio
+    better: higher
+    threshold: {value: 0.05, mode: abs}     # dial_b300_plan.md：差距超过 5 个百分点要单独列出
+    references: [DIAL 论文 · 全量数据]
+    scalars: [average_success_rate.overall, average_success_rate.PnPOnly, average_success_rate.PnPClose, success_rate.mean]
+
+  - id: bench-stages
+    name: 推理各环节耗时（bench.py）
+    description: bench 输出里 "名称  12.3 ms" 的各环节耗时，对比 RTX 3060 参考值
+    match: {path: 'bench', table: lines}
+    table: lines
+    column: ms
+    unit: ms
+    better: lower
+    threshold: {value: 10, mode: rel}
+    references: [RTX 3060（eager bf16，batch=1）]
+
+  - id: ablation-latency
+    name: 推理加速消融（延迟）
+    description: ablation_*.json 里各方案的 median / p90 延迟，按方案分组
+    match: {path: 'ablation[^/]*\.json$', table: results}
+    table: results
+    column: median_ms
+    group_column: group
+    unit: ms
+    better: lower
+    threshold: {value: 5, mode: rel}
+
+  - id: realframe-accuracy
+    name: 加速方案的动作偏差（真实画面）
+    description: realframe_*.json 里各方案与原版动作的偏差
+    match: {path: 'realframe[^/]*\.json$', table: results}
+    table: results
+    column: rel_l2
+    better: lower

@@ -1,0 +1,111 @@
+{
+ "meta": {
+  "device": "NVIDIA Thor",
+  "torch": "2.11.0+cu130",
+  "weights": "checkpoint checkpoints/DIAL_checkpoints/DIAL-3B-fulldata",
+  "seq_len": 162,
+  "llm_layers": 36,
+  "warmup": 5,
+  "iters": 30,
+  "time": "2026-12-08 15:17:07",
+  "weights_check": {
+   "ckpt_loaded": true,
+   "ckpt_has_bridge_vision_model": true,
+   "bridge_vision_vs_vlm_visual_maxdiff": 0.0,
+   "same_keys": true
+  },
+  "weight_gb_bf16": {
+   "vit": 1.337368576,
+   "llm_layers": 5.549543424,
+   "action_head": 2.157443072,
+   "dit": 1.100773376,
+   "vl_self_attention": 0.402866176
+  }
+ },
+ "results": {
+  "E0": {
+   "desc": "官方 model.get_action（基线）",
+   "group": "基线",
+   "lossless": true,
+   "median_ms": 146.75767859444022,
+   "p90_ms": 148.17304583266377,
+   "build_s": 0.6314918994903564,
+   "vs_E0": {
+    "max_abs": 0.0,
+    "rel_l2": 0.0,
+    "cos": 0.9999999403953552,
+    "n": 4
+   }
+  },
+  "C2": {
+   "desc": "E1 + E2/E3 + E4 + E5：全部无损优化，整条链路一张 CUDA Graph",
+   "group": "组合",
+   "lossless": true,
+   "median_ms": 80.62086277641356,
+   "p90_ms": 80.71677573025227,
+   "build_s": 0.38751912117004395,
+   "vs_E0": {
+    "max_abs": 0.0,
+    "rel_l2": 0.0,
+    "cos": 0.9999999403953552,
+    "n": 4
+   }
+  },
+  "L1-1步": {
+   "desc": "C2 + 动作头 4 步 → 1 步",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 62.58573639206588,
+   "p90_ms": 62.73848982527852,
+   "build_s": 0.28214168548583984,
+   "vs_E0": {
+    "max_abs": 3.1015625,
+    "rel_l2": 0.2023436240851879,
+    "cos": 0.9738575220108032,
+    "n": 4
+   }
+  },
+  "L3-fp8": {
+   "desc": "C2 + LLM 与动作头的 Linear 换成 FP8（权重按通道、激活按 token 动态量化）",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 58.70145745575428,
+   "p90_ms": 58.77814721316099,
+   "build_s": 2.010413885116577,
+   "vs_E0": {
+    "max_abs": 0.75738525390625,
+    "rel_l2": 0.017297900514677167,
+    "cos": 0.9996274709701538,
+    "n": 4
+   }
+  },
+  "L3-fp8-2步": {
+   "desc": "L3-fp8 + 动作头 2 步（不再额外量化，须紧跟在 L3-fp8 之后运行）",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 50.63319462351501,
+   "p90_ms": 50.90651893988252,
+   "build_s": 0.41988348960876465,
+   "vs_E0": {
+    "max_abs": 1.890625,
+    "rel_l2": 0.07740725297480822,
+    "cos": 0.994859516620636,
+    "n": 4
+   }
+  },
+  "L3-fp8-1步": {
+   "desc": "L3-fp8 + 动作头 1 步（不再额外量化，须在 L3-fp8 之后运行）",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 46.51448153890669,
+   "p90_ms": 46.647016890347004,
+   "build_s": 0.3286118507385254,
+   "vs_E0": {
+    "max_abs": 3.1640625,
+    "rel_l2": 0.19732319936156273,
+    "cos": 0.9743320941925049,
+    "n": 4
+   }
+  }
+ }
+}

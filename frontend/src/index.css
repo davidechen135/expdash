@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* Design tokens. Light/dark are each selected values, not an automatic flip. */
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --border: #e3e6eb;
+  --text: #191919;
+  --text-2: #5c6370;
+  --text-3: #8a919c;
+  --grid: #eceef2;
+
+  --series-1: #257de0; /* blue   – "mine" / primary metric */
+  --series-2: #f47230; /* orange – "others" */
+  --series-3: #00b894; /* aqua */
+  --series-4: #f2a600; /* yellow */
+  --series-5: #ee7fac; /* magenta */
+  --series-6: #008a17; /* green */
+  --series-7: #6a4ce2; /* violet */
+  --series-8: #ec4647; /* red */
+  --track: #e6e9ee;    /* empty part of a meter */
+
+  --good: #0aac23;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  --good-text: #006c10;
+  --warning-text: #8a5a00;
+  --critical-text: #b42324;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111214;
+  --surface: #191919;
+  --surface-2: #222326;
+  --border: #2e3034;
+  --text: #efefef;
+  --text-2: #a7abb2;
+  --text-3: #7c8089;
+  --grid: #2a2c30;
+
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --track: #2c2e33;
+
+  --good-text: #3fcf57;
+  --warning-text: #fbb315;
+  --critical-text: #ef6b6c;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-fg: var(--text);
+  --color-fg-2: var(--text-2);
+  --color-fg-3: var(--text-3);
+  --color-mine: var(--series-1);
+  --color-other: var(--series-2);
+  --color-track: var(--track);
+  --color-good: var(--good);
+  --color-warning: var(--warning);
+  --color-serious: var(--serious);
+  --color-critical: var(--critical);
+  --color-good-text: var(--good-text);
+  --color-warning-text: var(--warning-text);
+  --color-critical-text: var(--critical-text);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, monospace;
+}
+
+html, body, #root { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* rendered markdown (result files) */
+.markdown h1 { font-size: 1.25rem; font-weight: 600; margin: 0.6em 0 0.4em; }
+.markdown h2 { font-size: 1.1rem; font-weight: 600; margin: 0.9em 0 0.4em; }
+.markdown h3 { font-size: 1rem; font-weight: 600; margin: 0.8em 0 0.3em; }
+.markdown p, .markdown ul, .markdown ol { margin: 0.45em 0; line-height: 1.6; }
+.markdown ul { list-style: disc; padding-left: 1.4em; }
+.markdown ol { list-style: decimal; padding-left: 1.4em; }
+.markdown code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.9em; background: var(--surface-2); padding: 0.05em 0.3em; border-radius: 4px; }
+.markdown pre { background: var(--surface-2); padding: 0.6em 0.8em; border-radius: 8px; overflow-x: auto; }
+.markdown pre code { background: none; padding: 0; }
+.markdown table { border-collapse: collapse; margin: 0.6em 0; font-size: 12px; display: block; overflow-x: auto; }
+.markdown th, .markdown td { border: 1px solid var(--border); padding: 0.25em 0.6em; text-align: left; }
+.markdown th { background: var(--surface-2); font-weight: 600; }
+.markdown td { font-variant-numeric: tabular-nums; }
+.markdown a { color: var(--series-1); text-decoration: underline; }
+.markdown blockquote { border-left: 3px solid var(--border); padding-left: 0.8em; color: var(--text-2); }
+.markdown img { max-width: 100%; border-radius: 6px; }
+.markdown input[type=checkbox] { margin-right: 0.35em; }
+
+/* Word preview (docx-preview): keep the paper look, fit the panel width */
+.docx-host .docx-wrapper { background: var(--surface-2); padding: 12px; }
+.docx-host .docx-wrapper > section.docx { box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); margin-bottom: 12px; max-width: 100%; }
+.markdown :not(pre) > code { overflow-wrap: anywhere; }

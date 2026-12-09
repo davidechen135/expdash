@@ -1,0 +1,27 @@
+Using a slow image processor as `use_fast` is unset and a slow processor was saved with this model. `use_fast=True` will be the default behavior in v4.52, even if the model was saved with a slow processor. This will result in minor differences in outputs. You'll still be able to use a slow processor with `use_fast=False`.
+You have video processor config saved in `preprocessor.json` file which is deprecated. Video processor configs should be saved in their own `video_preprocessor.json` file. You can rename the file or load and save the processor back which renames it automatically. Loading from `preprocessor.json` will be removed in v5.0.
+Loading checkpoint shards:   0%|          | 0/2 [00:00<?, ?it/s]Loading checkpoint shards: 100%|██████████| 2/2 [00:00<00:00, 42.39it/s]
+Qwen2_5_VLModel
+Total number of DiT parameters:  550386688
+Action Expert: shared_embodiment_id - None, shared_state_dim - 48
+Action Head use VL mask: False
+Action Head Correct VL mask: False
+Total number of SelfAttentionTransformer parameters:  201433088
+Action Head use_embodiment_token_in: None
+Tune action head projector: True
+Tune action head diffusion model: True
+Action Head use_matching_loss: False
+
+NVIDIA Thor | torch 2.11.0+cu130 | bf16 | batch=1
+ViT 224²                           35.79 ms   64
+ViT 112²                           21.53 ms   16
+VLM 前向 img224² bridge64            76.24 ms   序列长度 162（图像 token 64）
+VLM 前向 img224² bridge16            72.78 ms   序列长度 114（图像 token 64）
+VLM 前向 img112² bridge16            54.05 ms   序列长度 66（图像 token 16）
+VLM 前向 img224² bridge0             69.58 ms   序列长度 98（图像 token 64）
+动作头 cond128 × 4步                   31.14 ms   1079M 参数
+动作头 cond128 × 1步                    9.05 ms   1079M 参数
+动作头 cond80 × 4步                    31.33 ms   1079M 参数
+动作头 cond80 × 1步                     8.91 ms   1079M 参数
+动作头 cond32 × 4步                    30.94 ms   1079M 参数
+动作头 cond32 × 1步                     9.02 ms   1079M 参数

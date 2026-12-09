@@ -1,0 +1,74 @@
+# expdash 配置文件。改完后重启 ./start.sh 生效。
+#
+# 平台只做只读采集：通过 ~/.ssh/config 里的主机别名 SSH 到服务器，
+# 执行固定的只读命令（nvidia-smi / ps / df / /proc），不会启动或终止任何进程。
+
+poll_interval_sec: 10        # 每台服务器的采集间隔
+history_retention_days: 7    # 本地 SQLite 历史保留天数
+disk_warn_pct: 90            # 磁盘使用率超过该值时产生告警
+runs_interval_sec: 30        # 任务扫描间隔
+du_interval_min: 30          # 项目目录占用空间（du）的统计间隔，低优先级运行
+stall_minutes: 30            # 运行中的任务日志超过这么久没更新，标记为"疑似卡住"
+companion_prefixes:          # 这些前缀的日志视为同名任务的附属监控日志，例如 tegrastats_<任务名>.log
+  - tegrastats_
+  - nvidia-smi_
+ignore_gpu_procs:            # 命令行包含这些字符串的 GPU 进程不计入（桌面/显示相关）
+  - gnome-remote-desktop
+  - /usr/lib/xorg/Xorg
+  - gnome-shell
+
+servers:
+  - name: b300
+    label: B300 · gpu-node1
+    role: 训练 / 数据预处理 / 仿真评测
+    ssh_hosts: [b300]                 # ~/.ssh/config 中的 Host 别名，按顺序尝试
+    disks: [/data, /home]
+    workdirs: [/data/alice/]         # 仅这些目录属于你
+    projects:                         # 任务发现：在 root 下的 log_dirs 里找 *.log / *.out
+      - name: DIAL 复现
+        root: /data/alice/dial
+        log_dirs: [logs, checkpoints] # logs/<阶段>/<名称>.log；评测日志在 checkpoints/<模型>/evaluation_*/client.log
+        result_dirs: [results]        # 与日志同名的结果文件会关联到任务
+        checkpoint_dirs: [checkpoints]  # checkpoints/<模型>/checkpoint-<step>、trainer_state.json、evaluation_*/results.json
+        media:                        # 任务的视频/图片目录（{dir}=日志所在目录，{name}=任务名，{stage}=阶段）
+          - "{dir}/videos"
+          - "{dir}/plots"
+          - data/PhysicalAI-Robotics-GR00T-Teleop-Sim/Replay-Correct/{name}/videos
+    mine:
+      user: alice                    # 该用户的进程视为"我的"
+
+  - name: thor
+    label: Jetson AGX Thor
+    role: 部署 / 推理延迟测试
+    ssh_hosts: [thor, thor-internal]  # 同一台机器的两条线路，第一条不通时用第二条
+    disks: [/]
+    workdirs: [~/alice/]
+    projects:
+      - name: DIAL 推理延迟
+        root: ~/alice/dial
+        log_dirs: [logs]
+        result_dirs: [results]
+        checkpoint_dirs: [checkpoints]
+    mine:
+      user: nvidia                    # Thor 上大家共用 nvidia 账号，
+      path_contains: [/alice/]       # 所以额外要求命令行或工作目录包含 /alice/
+
+  - name: local
+    label: 本机 · RTX 3060
+    role: 开发 / 小实验
+    local: true
+    disks: [/home]
+    workdirs: [~/workspace/]
+    projects:
+      - name: sim PPO
+        root: ~/workspace/sim
+        log_dirs: [runs]
+        patterns: ["*.log", "*.out", "events.out.tfevents.*"]   # TensorBoard 目录也算一个任务
+    mine:
+      user: alice
+
+  - name: orin
+    label: Jetson Orin
+    role: 机器人控制栈
+    ssh_hosts: [orin]
+    enabled: false                    # 按约定不接入，不会 SSH 上去

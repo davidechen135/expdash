@@ -1,0 +1,47 @@
+_hub/cli/download.py", line 169, in _download
+    return snapshot_download(
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/utils/_validators.py", line 114, in _inner_fn
+    return fn(*args, **kwargs)
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/_snapshot_download.py", line 332, in snapshot_download
+    thread_map(
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/tqdm/contrib/concurrent.py", line 69, in thread_map
+    return _executor_map(ThreadPoolExecutor, fn, *iterables, **tqdm_kwargs)
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/tqdm/contrib/concurrent.py", line 51, in _executor_map
+    return list(tqdm_class(ex.map(fn, *iterables, chunksize=chunksize), **kwargs))
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/tqdm/std.py", line 1181, in __iter__
+    for obj in iterable:
+  File "/data/alice/dial/env/python/lib/python3.10/concurrent/futures/_base.py", line 621, in result_iterator
+    yield _result_or_cancel(fs.pop())
+  File "/data/alice/dial/env/python/lib/python3.10/concurrent/futures/_base.py", line 319, in _result_or_cancel
+    return fut.result(timeout)
+  File "/data/alice/dial/env/python/lib/python3.10/concurrent/futures/_base.py", line 451, in result
+    return self.__get_result()
+  File "/data/alice/dial/env/python/lib/python3.10/concurrent/futures/_base.py", line 403, in __get_result
+    raise self._exception
+  File "/data/alice/dial/env/python/lib/python3.10/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/_snapshot_download.py", line 306, in _inner_hf_hub_download
+    return hf_hub_download(
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/utils/_validators.py", line 114, in _inner_fn
+    return fn(*args, **kwargs)
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/file_download.py", line 994, in hf_hub_download
+    return _hf_hub_download_to_local_dir(
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/file_download.py", line 1304, in _hf_hub_download_to_local_dir
+    _download_to_tmp_and_move(
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/file_download.py", line 1727, in _download_to_tmp_and_move
+    xet_get(
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/file_download.py", line 598, in xet_get
+    connection_info = refresh_xet_connection_info(file_data=xet_file_data, headers=headers)
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/utils/_validators.py", line 114, in _inner_fn
+    return fn(*args, **kwargs)
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/utils/_xet.py", line 116, in refresh_xet_connection_info
+    return _fetch_xet_connection_info_with_url(file_data.refresh_route, headers)
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/utils/_validators.py", line 114, in _inner_fn
+    return fn(*args, **kwargs)
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/utils/_xet.py", line 187, in _fetch_xet_connection_info_with_url
+    hf_raise_for_status(resp)
+  File "/data/alice/dial/env/venv/lib/python3.10/site-packages/huggingface_hub/utils/_http.py", line 476, in hf_raise_for_status
+    raise _format(HfHubHTTPError, str(e), response) from e
+huggingface_hub.errors.HfHubHTTPError: 429 Client Error: Too Many Requests for url: https://huggingface.co/api/datasets/nvidia/PhysicalAI-Robotics-GR00T-Teleop-Sim/xet-read-token/09c6de8af50168090e7e9cc01e1ec3bce788de24 (Request ID: Root=1-6b17cd0d-59ab2c457b10548b0469ecda;6c6a6d08-9ff9-4f66-bf8c-2e48a56a7f58)
+
+We had to rate limit you, you hit the quota of 1000 api requests per 5 minutes period. Upgrade to a PRO user or Team/Enterprise organization account (https://hf.co/pricing) to get higher limits. See https://huggingface.co/docs/hub/rate-limits

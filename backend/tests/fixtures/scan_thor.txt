@@ -1,0 +1,33 @@
+@@ROOT	0	/home/nvidia/alice/dial
+F	0	1002	1796707894.9320080000	/home/nvidia/alice/dial/logs/download_ckpt_1208.log
+F	0	25749	1796714249.3160080000	/home/nvidia/alice/dial/logs/ablation_1208_fp8x1_run1.log
+F	0	26312	1796714440.4480080000	/home/nvidia/alice/dial/logs/realframe_1208_fp8x1.log
+F	0	25747	1796710373.5000080000	/home/nvidia/alice/dial/logs/realframe_1208.log
+F	0	25747	1796714292.4720080000	/home/nvidia/alice/dial/logs/ablation_1208_fp8x1_run2.log
+F	0	54519	1796708048.9680080000	/home/nvidia/alice/dial/logs/tegrastats_ablation_1208_run1.log
+F	0	25273	1796710965.5120080000	/home/nvidia/alice/dial/logs/ablation_1208_fp8x2_run1.log
+F	0	26033	1796711149.0360080000	/home/nvidia/alice/dial/logs/realframe_1208_fp8x2.log
+F	0	32300	1796708162.6280080000	/home/nvidia/alice/dial/logs/ablation_1208_run2.log
+F	0	33654	1796705203.5400080000	/home/nvidia/alice/dial/logs/tegrastats_1208_run2.log
+F	0	34521	1796705158.8760080000	/home/nvidia/alice/dial/logs/tegrastats_1208_run1.log
+F	0	1942	1796705079.4200080000	/home/nvidia/alice/dial/logs/pip_install_1208.log
+F	0	45690	1796708164.1760080000	/home/nvidia/alice/dial/logs/tegrastats_ablation_1208_run2.log
+F	0	32282	1796708047.7000080000	/home/nvidia/alice/dial/logs/ablation_1208_run1.log
+F	0	25275	1796711006.9160080000	/home/nvidia/alice/dial/logs/ablation_1208_fp8x2_run2.log
+R	0	4472	1796714457.1920080000	/home/nvidia/alice/dial/results/realframe_1208.md
+R	0	2372	1796710965.5080080000	/home/nvidia/alice/dial/results/ablation_1208_fp8x2_run1.json
+R	0	11890	1796714440.4480080000	/home/nvidia/alice/dial/results/realframe_1208_fp8x1.json
+R	0	2124	1796705200.5000080000	/home/nvidia/alice/dial/results/bench_1208_run2.txt
+R	0	8131	1796714457.1920080000	/home/nvidia/alice/dial/results/ablation_1208.md
+R	0	2755	1796714249.3160080000	/home/nvidia/alice/dial/results/ablation_1208_fp8x1_run1.json
+R	0	2753	1796714292.4720080000	/home/nvidia/alice/dial/results/ablation_1208_fp8x1_run2.json
+R	0	2374	1796711006.9160080000	/home/nvidia/alice/dial/results/ablation_1208_fp8x2_run2.json
+R	0	7976	1796708047.6960080000	/home/nvidia/alice/dial/results/ablation_1208_run1.json
+R	0	7995	1796708162.6280080000	/home/nvidia/alice/dial/results/ablation_1208_run2.json
+R	0	11397	1796710373.5000080000	/home/nvidia/alice/dial/results/realframe_1208.json
+R	0	11644	1796711149.0360080000	/home/nvidia/alice/dial/results/realframe_1208_fp8x2.json
+R	0	10419	1796710418.0240080000	/home/nvidia/alice/dial/results/env_1208.txt
+R	0	2124	1796705155.4200080000	/home/nvidia/alice/dial/results/bench_1208.txt
+@@OPEN
+@@PS
+@@END

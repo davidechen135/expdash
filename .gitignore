@@ -1,0 +1,19 @@
+# dependencies / build output
+backend/.venv/
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+.pytest_cache/
+*.tsbuildinfo
+
+# your own setup: copy the *.example.yaml / examples/demo files and edit them
+/config.yaml
+/references.yaml
+/views.yaml
+
+# local tool settings
+.claude/
+.vscode/
+.idea/
+.env
+*.sqlite

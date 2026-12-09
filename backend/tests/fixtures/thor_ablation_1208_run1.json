@@ -1,0 +1,313 @@
+{
+ "meta": {
+  "device": "NVIDIA Thor",
+  "torch": "2.11.0+cu130",
+  "weights": "checkpoint checkpoints/DIAL_checkpoints/DIAL-3B-fulldata",
+  "seq_len": 162,
+  "llm_layers": 36,
+  "warmup": 5,
+  "iters": 30,
+  "time": "2026-12-08 13:32:44",
+  "weights_check": {
+   "ckpt_loaded": true,
+   "ckpt_has_bridge_vision_model": true,
+   "bridge_vision_vs_vlm_visual_maxdiff": 0.0,
+   "same_keys": true
+  },
+  "weight_gb_bf16": {
+   "vit": 1.337368576,
+   "llm_layers": 5.549543424,
+   "action_head": 2.157443072,
+   "dit": 1.100773376,
+   "vl_self_attention": 0.402866176
+  },
+  "cpu_preprocess": {
+   "slow": {
+    "median_ms": 2.2980745416134596,
+    "p90_ms": 2.3564537987113,
+    "pv_maxdiff_vs_slow": 0.0,
+    "ids_equal": true
+   },
+   "fast": {
+    "median_ms": 4.518656991422176,
+    "p90_ms": 6.532453931868076,
+    "pv_maxdiff_vs_slow": 2.384185791015625e-07,
+    "ids_equal": true
+   }
+  }
+ },
+ "results": {
+  "E0": {
+   "desc": "官方 model.get_action（基线）",
+   "group": "基线",
+   "lossless": true,
+   "median_ms": 146.53372182510793,
+   "p90_ms": 147.6687011308968,
+   "build_s": 0.5829455852508545,
+   "vs_E0": {
+    "max_abs": 0.0,
+    "rel_l2": 0.0,
+    "cos": 0.9999999403953552,
+    "n": 4
+   }
+  },
+  "R0": {
+   "desc": "自写等价链路（去掉推理不需要的 projector_for_loss 与 deepcopy）",
+   "group": "基线",
+   "lossless": true,
+   "median_ms": 145.1093617361039,
+   "p90_ms": 146.39716828241944,
+   "build_s": 0.5932462215423584,
+   "vs_E0": {
+    "max_abs": 0.0,
+    "rel_l2": 0.0,
+    "cos": 0.9999999403953552,
+    "n": 4
+   }
+  },
+  "E1": {
+   "desc": "复用 VLM 的 ViT 输出作为 obs（省一次 ViT 224²）",
+   "group": "无损",
+   "lossless": true,
+   "median_ms": 102.2492537740618,
+   "p90_ms": 103.37844723835588,
+   "build_s": 0.4235661029815674,
+   "vs_E0": {
+    "max_abs": 0.0,
+    "rel_l2": 0.0,
+    "cos": 0.9999999403953552,
+    "n": 4
+   }
+  },
+  "E2": {
+   "desc": "两个 ViT 改为无同步实现（预先算窗口/mask/旋转编码），仍是 eager",
+   "group": "无损",
+   "lossless": true,
+   "median_ms": 104.56156241707504,
+   "p90_ms": 104.68171210959554,
+   "build_s": 0.4289088249206543,
+   "vs_E0": {
+    "max_abs": 0.0,
+    "rel_l2": 0.0,
+    "cos": 0.9999999403953552,
+    "n": 4
+   }
+  },
+  "E3": {
+   "desc": "两个 ViT 用 CUDA Graph（在 E2 的无同步实现上捕获）",
+   "group": "无损",
+   "lossless": true,
+   "median_ms": 103.6439654417336,
+   "p90_ms": 103.88348996639252,
+   "build_s": 0.575761079788208,
+   "vs_E0": {
+    "max_abs": 0.0,
+    "rel_l2": 0.0,
+    "cos": 0.9999999403953552,
+    "n": 4
+   }
+  },
+  "E4": {
+   "desc": "动作头（4 步去噪整段）用 CUDA Graph",
+   "group": "无损",
+   "lossless": true,
+   "median_ms": 137.77127000503242,
+   "p90_ms": 138.4910070337355,
+   "build_s": 0.6803429126739502,
+   "vs_E0": {
+    "max_abs": 0.0,
+    "rel_l2": 0.0,
+    "cos": 0.9999999403953552,
+    "n": 4
+   }
+  },
+  "E5": {
+   "desc": "LLM 部分用 CUDA Graph（固定序列长度，预先算 mrope 位置）",
+   "group": "无损",
+   "lossless": true,
+   "median_ms": 140.65011497586966,
+   "p90_ms": 141.88238698989153,
+   "build_s": 0.7421591281890869,
+   "vs_E0": {
+    "max_abs": 0.0,
+    "rel_l2": 0.0,
+    "cos": 0.9999999403953552,
+    "n": 4
+   }
+  },
+  "E7": {
+   "desc": "动作头 torch.compile（default 模式，不带 CUDA Graph）",
+   "group": "无损",
+   "lossless": true,
+   "median_ms": 138.6186669114977,
+   "p90_ms": 139.6087990142405,
+   "build_s": 7.190276861190796,
+   "vs_E0": {
+    "max_abs": 0.68377685546875,
+    "rel_l2": 0.011519370775204152,
+    "cos": 0.9997624158859253,
+    "n": 4
+   }
+  },
+  "C1": {
+   "desc": "E1 + E4：复用 ViT + 动作头 CUDA Graph",
+   "group": "组合",
+   "lossless": true,
+   "median_ms": 101.15161188878119,
+   "p90_ms": 101.4659353531897,
+   "build_s": 0.5108053684234619,
+   "vs_E0": {
+    "max_abs": 0.0,
+    "rel_l2": 0.0,
+    "cos": 0.9999999403953552,
+    "n": 4
+   }
+  },
+  "C2": {
+   "desc": "E1 + E2/E3 + E4 + E5：全部无损优化，整条链路一张 CUDA Graph",
+   "group": "组合",
+   "lossless": true,
+   "median_ms": 80.85637702606618,
+   "p90_ms": 81.07090974226594,
+   "build_s": 0.3576316833496094,
+   "vs_E0": {
+    "max_abs": 0.0,
+    "rel_l2": 0.0,
+    "cos": 0.9999999403953552,
+    "n": 4
+   }
+  },
+  "L1-2步": {
+   "desc": "C2 + 动作头 4 步 → 2 步",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 67.63588753528893,
+   "p90_ms": 67.7542588673532,
+   "build_s": 0.3051784038543701,
+   "vs_E0": {
+    "max_abs": 2.013671875,
+    "rel_l2": 0.08418761845678091,
+    "cos": 0.9936295747756958,
+    "n": 4
+   }
+  },
+  "L1-1步": {
+   "desc": "C2 + 动作头 4 步 → 1 步",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 61.78301852196455,
+   "p90_ms": 61.85131426900625,
+   "build_s": 0.27492523193359375,
+   "vs_E0": {
+    "max_abs": 3.1015625,
+    "rel_l2": 0.2023436240851879,
+    "cos": 0.9738575220108032,
+    "n": 4
+   }
+  },
+  "L5-24层": {
+   "desc": "C2 + LLM 只用前 24 层（需重训，精度偏差仅作参考）",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 68.08422203175724,
+   "p90_ms": 68.1670568883419,
+   "build_s": 0.31440162658691406,
+   "vs_E0": {
+    "max_abs": 10.6318359375,
+    "rel_l2": 1.0733963251113892,
+    "cos": 0.33097994327545166,
+    "n": 4
+   }
+  },
+  "L5-12层": {
+   "desc": "C2 + LLM 只用前 12 层（需重训，精度偏差仅作参考）",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 57.15047335252166,
+   "p90_ms": 57.31252674013376,
+   "build_s": 0.273362398147583,
+   "vs_E0": {
+    "max_abs": 9.490234375,
+    "rel_l2": 1.0926813781261444,
+    "cos": 0.34366098046302795,
+    "n": 4
+   }
+  },
+  "L2-轻帧": {
+   "desc": "System-2 降频时的'轻帧'：只跑 obs ViT + 动作头，bridge 用上一次 VLM 的结果（CUDA Graph）",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 45.40128353983164,
+   "p90_ms": 45.444434974342585,
+   "build_s": 0.3029141426086426
+  },
+  "L4-112²": {
+   "desc": "C2 结构 + obs/VLM 图像 112²、bridge 16 token（需重训，仅测延迟）",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 66.43191701732576,
+   "p90_ms": 66.54204800724983,
+   "build_s": 0.3467385768890381
+  },
+  "S-ViT": {
+   "desc": "分段：无同步 ViT 224² 一次（CUDA Graph）",
+   "group": "分段",
+   "lossless": true,
+   "median_ms": 18.97387974895537,
+   "p90_ms": 19.00255586951971,
+   "build_s": 0.08643698692321777
+  },
+  "S-LLM": {
+   "desc": "分段：LLM 全部层，序列 162（CUDA Graph）",
+   "group": "分段",
+   "lossless": true,
+   "median_ms": 35.423315363004804,
+   "p90_ms": 35.65273992717266,
+   "build_s": 0.17630505561828613
+  },
+  "S-head4": {
+   "desc": "分段：动作头 4 步（含 vl_self_attention，CUDA Graph）",
+   "group": "分段",
+   "lossless": true,
+   "median_ms": 26.425767922773957,
+   "p90_ms": 26.53200924396515,
+   "build_s": 0.14171600341796875
+  },
+  "S-head1": {
+   "desc": "分段：动作头 1 步（含 vl_self_attention，CUDA Graph）",
+   "group": "分段",
+   "lossless": true,
+   "median_ms": 8.331357035785913,
+   "p90_ms": 8.399564772844315,
+   "build_s": 0.05209970474243164
+  },
+  "L3-fp8": {
+   "desc": "C2 + LLM 与动作头的 Linear 换成 FP8（权重按通道、激活按 token 动态量化）",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 58.61161486245692,
+   "p90_ms": 58.705711737275124,
+   "build_s": 1.3542585372924805,
+   "vs_E0": {
+    "max_abs": 0.75738525390625,
+    "rel_l2": 0.017297900514677167,
+    "cos": 0.9996274709701538,
+    "n": 4
+   }
+  },
+  "L3-fp8+ViT": {
+   "desc": "L3-fp8 再加 ViT 的 Linear 也换成 FP8",
+   "group": "有损",
+   "lossless": false,
+   "median_ms": 57.65310628339648,
+   "p90_ms": 57.73141607642174,
+   "build_s": 0.6597046852111816,
+   "vs_E0": {
+    "max_abs": 0.69921875,
+    "rel_l2": 0.021257702726870775,
+    "cos": 0.9996889233589172,
+    "n": 4
+   }
+  }
+ }
+}

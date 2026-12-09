@@ -1,0 +1,68 @@
+# expdash 配置文件模板。使用方法：
+#   cp config.example.yaml config.yaml   # config.yaml 不会进 git
+#   按下面的注释改成你自己的服务器和项目，然后 ./start.sh
+#
+# 平台只做只读采集：通过 ~/.ssh/config 里的主机别名 SSH 到服务器（需要已配好免密登录），
+# 执行固定的只读命令（nvidia-smi / ps / df / /proc / 读日志），不会启动或终止任何进程，也不会在服务器上安装东西。
+# 完整字段说明和一个可运行的例子见 examples/demo/config.yaml（./start.sh --mock 用的就是它）。
+
+poll_interval_sec: 10        # 每台服务器的采集间隔
+history_retention_days: 7    # 本地 SQLite 历史保留天数
+disk_warn_pct: 90            # 磁盘使用率超过该值时产生告警
+runs_interval_sec: 30        # 任务扫描间隔
+du_interval_min: 30          # 项目目录占用空间（du）的统计间隔，低优先级运行
+stall_minutes: 30            # 运行中的任务日志超过这么久没更新，标记为"疑似卡住"
+companion_prefixes:          # 这些前缀的日志视为同名任务的附属监控日志，例如 tegrastats_<任务名>.log
+  - tegrastats_
+  - nvidia-smi_
+ignore_gpu_procs:            # 命令行包含这些字符串的 GPU 进程不计入（桌面/显示相关）
+  - /usr/lib/xorg/Xorg
+  - gnome-shell
+
+servers:
+  # 一台多人共用的 GPU 训练服务器
+  - name: gpu1                        # 页面上和链接里用的短名
+    label: 训练服务器 · 8×GPU
+    role: 训练 / 评测
+    ssh_hosts: [gpu1]                 # ~/.ssh/config 中的 Host 别名，按顺序尝试（可以写多条线路）
+    disks: [/data, /home]             # 要监控使用率的挂载点
+    workdirs: [/data/yourname/]       # 属于你的目录：文件浏览、预览只允许在这些目录里
+    projects:                         # 任务发现：在 root 下的 log_dirs 里找 *.log / *.out
+      - name: 我的项目
+        root: /data/yourname/myproject
+        log_dirs: [logs]              # logs/<阶段>/<名称>.log 会显示为「阶段/名称」
+        result_dirs: [results]        # 结果文件（json / yaml / csv / md / txt）；与日志同名的会关联到任务
+        checkpoint_dirs: [checkpoints]  # checkpoints/<模型>/checkpoint-<step>、trainer_state.json
+        # patterns: ["*.log", "*.out", "events.out.tfevents.*"]   # 也可以把 TensorBoard 目录当成任务
+    mine:
+      user: yourname                  # 该用户的进程视为"我的"
+
+  # 一台边缘设备（例如 Jetson），大家共用一个账号时可以再按路径区分
+  - name: jetson
+    label: Jetson
+    role: 部署 / 推理延迟测试
+    ssh_hosts: [jetson]
+    disks: [/]
+    workdirs: [~/yourname/]
+    projects:
+      - name: 推理延迟
+        root: ~/yourname/myproject
+        log_dirs: [logs]
+        result_dirs: [results]
+    mine:
+      user: nvidia
+      path_contains: [/yourname/]     # 命令行或工作目录包含这个路径才算"我的"
+
+  # 运行 expdash 的这台机器本身（不走 SSH）
+  - name: local
+    label: 本机
+    local: true
+    disks: [/home]
+    workdirs: [~/workspace/]
+    mine:
+      user: yourname
+
+  # 暂时不想接入的机器：写上但 enabled: false，不会 SSH 上去
+  # - name: robot
+  #   ssh_hosts: [robot]
+  #   enabled: false

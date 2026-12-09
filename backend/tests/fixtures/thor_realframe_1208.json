@@ -1,0 +1,450 @@
+{
+ "meta": {
+  "samples": [
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 0,
+    "t": 62,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 0,
+    "t": 156,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 0,
+    "t": 249,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 1,
+    "t": 52,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 1,
+    "t": 130,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 1,
+    "t": 209,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 2,
+    "t": 76,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 2,
+    "t": 190,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 2,
+    "t": 305,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 3,
+    "t": 54,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 3,
+    "t": 136,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 3,
+    "t": 217,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 4,
+    "t": 67,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 4,
+    "t": 166,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 4,
+    "t": 266,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 5,
+    "t": 64,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 5,
+    "t": 160,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 5,
+    "t": 257,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 6,
+    "t": 57,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 6,
+    "t": 144,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 6,
+    "t": 230,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 7,
+    "t": 59,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 7,
+    "t": 148,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 7,
+    "t": 236,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 8,
+    "t": 44,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 8,
+    "t": 110,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 8,
+    "t": 175,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 9,
+    "t": 66,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 9,
+    "t": 164,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PnPPotatoToMicrowaveClose",
+    "ep": 9,
+    "t": 262,
+    "text": "PnPPotatoToMicrowaveClose"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 0,
+    "t": 25,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 0,
+    "t": 62,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 0,
+    "t": 99,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 1,
+    "t": 27,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 1,
+    "t": 68,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 1,
+    "t": 109,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 2,
+    "t": 24,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 2,
+    "t": 60,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 2,
+    "t": 96,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 3,
+    "t": 31,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 3,
+    "t": 78,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 3,
+    "t": 126,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 4,
+    "t": 53,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 4,
+    "t": 134,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 4,
+    "t": 214,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 5,
+    "t": 23,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 5,
+    "t": 58,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 5,
+    "t": 92,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 6,
+    "t": 46,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 6,
+    "t": 114,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 6,
+    "t": 182,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 7,
+    "t": 24,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 7,
+    "t": 60,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 7,
+    "t": 95,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 8,
+    "t": 32,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 8,
+    "t": 80,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 8,
+    "t": 128,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 9,
+    "t": 28,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 9,
+    "t": 69,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   },
+   {
+    "task": "gr1_unified.PosttrainPnPNovelFromPlacematToBowlSplitA",
+    "ep": 9,
+    "t": 110,
+    "text": "PosttrainPnPNovelFromPlacematToBowlSplitA"
+   }
+  ],
+  "ckpt": "/home/nvidia/alice/dial/checkpoints/DIAL_checkpoints/DIAL-3B-fulldata",
+  "time": "2026-12-08 14:12:53"
+ },
+ "results": {
+  "E0": {
+   "desc": "原版 model.get_action（基准）",
+   "rel_l2": 0.0,
+   "cos": 0.999999984105428,
+   "gt_mse": 0.16083416586431365,
+   "cos_min": 0.9999995827674866,
+   "rel_l2_p90": 0.0
+  },
+  "E0-换噪声": {
+   "desc": "原版，只换初始噪声（参照：采样本身的随机性）",
+   "rel_l2": 0.20621982449665666,
+   "cos": 0.9527956366539001,
+   "gt_mse": 0.1764886421849951,
+   "cos_min": 0.3676171898841858,
+   "rel_l2_p90": 0.5126336753368378
+  },
+  "R0/C2": {
+   "desc": "无损优化（与 C2 数值一致）",
+   "rel_l2": 0.0,
+   "cos": 0.999999984105428,
+   "gt_mse": 0.16083416586431365,
+   "cos_min": 0.9999995827674866,
+   "rel_l2_p90": 0.0
+  },
+  "L1-2步": {
+   "desc": "动作头 2 步",
+   "rel_l2": 0.08117290126780669,
+   "cos": 0.9902374585469563,
+   "gt_mse": 0.15956868135059873,
+   "cos_min": 0.8879023790359497,
+   "rel_l2_p90": 0.254017460346222
+  },
+  "L1-1步": {
+   "desc": "动作头 1 步",
+   "rel_l2": 0.16241187360137702,
+   "cos": 0.9787422696749369,
+   "gt_mse": 0.13683175638628503,
+   "cos_min": 0.8293744325637817,
+   "rel_l2_p90": 0.307564875483513
+  },
+  "L2-旧bridge-5帧": {
+   "desc": "bridge 取自 5 帧前（0.25 s），obs 和 state 用当前帧",
+   "rel_l2": 0.17409542424914737,
+   "cos": 0.9621358533700307,
+   "gt_mse": 0.20247646636950473,
+   "cos_min": 0.3671470284461975,
+   "rel_l2_p90": 0.4539299875497818
+  },
+  "L2-旧bridge-10帧": {
+   "desc": "bridge 取自 10 帧前（0.50 s），obs 和 state 用当前帧",
+   "rel_l2": 0.2655177835995952,
+   "cos": 0.9227637926737468,
+   "gt_mse": 0.23964597907227775,
+   "cos_min": 0.13691434264183044,
+   "rel_l2_p90": 0.700745964050293
+  },
+  "L2-旧bridge-20帧": {
+   "desc": "bridge 取自 20 帧前（1.00 s），obs 和 state 用当前帧",
+   "rel_l2": 0.4729638535529375,
+   "cos": 0.8154119436939558,
+   "gt_mse": 0.39385400521568953,
+   "cos_min": 0.12043389678001404,
+   "rel_l2_p90": 0.9670838773250581
+  },
+  "L3-fp8": {
+   "desc": "LLM 与动作头 Linear 换 FP8（392 个）",
+   "rel_l2": 0.025660103062788646,
+   "cos": 0.9987847874561946,
+   "gt_mse": 0.15866399859078228,
+   "cos_min": 0.974251925945282,
+   "rel_l2_p90": 0.037964589148759845
+  },
+  "L3-fp8+ViT": {
+   "desc": "再加两个 ViT 的 Linear（132 个）",
+   "rel_l2": 0.02724356800317764,
+   "cos": 0.9988136897484462,
+   "gt_mse": 0.1600315019177894,
+   "cos_min": 0.9764041304588318,
+   "rel_l2_p90": 0.031527374684810656
+  }
+ }
+}

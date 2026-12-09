@@ -1,0 +1,8 @@
+0	f	4932954592	1796707655.1160080000	/home/nvidia/alice/dial/checkpoints/DIAL_checkpoints/DIAL-3B-fulldata/model-00002-of-00005.safetensors
+0	f	152269	1796707657.9400080000	/home/nvidia/alice/dial/checkpoints/DIAL_checkpoints/DIAL-3B-fulldata/model.safetensors.index.json
+0	f	1400854	1796707659.0120080000	/home/nvidia/alice/dial/checkpoints/DIAL_checkpoints/DIAL-3B-fulldata/trainer_state.json
+0	f	4932954680	1796707892.9880080000	/home/nvidia/alice/dial/checkpoints/DIAL_checkpoints/DIAL-3B-fulldata/model-00003-of-00005.safetensors
+0	f	4972313024	1796707892.4320080000	/home/nvidia/alice/dial/checkpoints/DIAL_checkpoints/DIAL-3B-fulldata/model-00001-of-00005.safetensors
+0	f	4993877584	1796707391.2560080000	/home/nvidia/alice/dial/checkpoints/DIAL_checkpoints/DIAL-3B-fulldata/model-00004-of-00005.safetensors
+0	f	2243381472	1796707893.9400080000	/home/nvidia/alice/dial/checkpoints/DIAL_checkpoints/DIAL-3B-fulldata/model-00005-of-00005.safetensors
+@@END

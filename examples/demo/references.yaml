@@ -1,0 +1,40 @@
+# 参照值：拿来和实验结果对比的固定数字（论文、别的机器、上一版……）。
+# 在"结果"页也可以把任意一个结果文件"保存为参照值"，那些存在本机数据库里，不在这个文件。
+# 改完不用重启。
+#
+# 每条参照值和结果文件用同样的结构：
+#   scalars: 数值，键是结果里的路径（如 average_success_rate.overall）
+#   tables:  表名 -> {行名: 数值} 或 {行名: {列名: 数值}}。表名与结果文件解析出的表名一致才能对齐
+#            （JSON 里的表名是字段路径，如 tasks、results；bench 文本输出的 "名称  12.3 ms" 行叫 lines）
+
+references:
+  - name: DIAL 论文 · 全量数据
+    source: arXiv 2603.29844 §5.1 / 图 7：仅机器人数据，每任务 1000 条轨迹，160k step，每任务 50 个 episode
+    scalars:
+      average_success_rate.overall: 0.702
+      average_success_rate.PnPOnly: 0.689    # 论文的 Pick & Place（18 个任务）
+      average_success_rate.PnPClose: 0.743   # 论文的 Articulated（6 个任务）
+    tables:
+      tasks: {}   # 逐任务数值论文只在柱状图里给出，读到了可以填在这里，键用任务短名（如 PnPCupToDrawerClose）
+
+  - name: DIAL 论文 · 少样本 10%
+    source: arXiv 2603.29844 §5.2–5.3 / 图 8、9：仅机器人数据，每任务 100 条轨迹，40k step
+    scalars:
+      average_success_rate.overall: 0.583
+      average_success_rate.PnPOnly: 0.560
+      average_success_rate.PnPClose: 0.653
+
+  - name: RTX 3060（eager bf16，batch=1）
+    source: dial_thor_bench_task.md 第 4 节
+    tables:
+      lines:
+        ViT 224²: {ms: 31.5}
+        ViT 112²: {ms: 15.5}
+        VLM 前向 img224² bridge64: {ms: 90.2}
+        VLM 前向 img224² bridge16: {ms: 77.4}
+        VLM 前向 img112² bridge16: {ms: 57.5}
+        VLM 前向 img224² bridge0: {ms: 76.3}
+        动作头 cond128 × 4步: {ms: 27.9}
+        动作头 cond128 × 1步: {ms: 9.9}
+        动作头 cond80 × 4步: {ms: 27.7}
+        动作头 cond32 × 4步: {ms: 25.1}

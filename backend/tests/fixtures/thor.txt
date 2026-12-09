@@ -1,0 +1,42 @@
+@@HOST
+localhost.localdomain
+aarch64
+@@UPTIME
+3263003.34 44431932.96
+@@LOAD
+2.94 3.21 3.22 1/1154 660512
+14
+@@CPU
+cpu  64385488 2573820 15182866 4443193298 618136 4236884 2076555 0 0 0
+cpu  64385488 2573820 15182866 4443193994 618136 4236885 2076555 0 0 0
+@@MEM
+MemTotal:       128828688 kB
+MemAvailable:   121583288 kB
+SwapTotal:       2097148 kB
+SwapFree:        1328904 kB
+@@DF
+/	/dev/nvme0n1p1   981422704 868779076  62756828      94% /
+@@GPU
+0, GPU-a7c66ad2-6dbb-0ab8-c1a2-37ba6dba3600, NVIDIA Thor, 0, [N/A], [N/A], 31, 4.74, [N/A]
+@@GPUAPPS
+@@PS
+@@CWD
+@@TOP
+ 351166    2299 nvidia    0.2 403624 1276795 /usr/bin/gnome-shell
+ 350959  350957 root      0.1 74664 1276796 /usr/lib/xorg/Xorg vt2 -displayfd 3 -auth /run/user/2002/gdm/Xauthority -nolisten tcp -background none -noreset -keeptty -novtswitch -verbose 3
+ 385054  385012 nvidia    0.1 11876 3192074 sshd: nvidia@notty
+2238256 2152326 nvidia    0.1 269416  72840 /home/nvidia/.claude/remote/ccd-cli/2.1.335-0551f5cc551f --output-format stream-json --verbose --input-format stream-json --effort=high --model=claude-opus-5-5 --permission-prompt-tool=stdio --resume=212dfab1-83c7-4a62-aaeb-51c2d0c9d694 --allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__
+   1472       1 polkitd   0.1 1492784 3262991 /usr/lib/polkit-1/polkitd --no-debug
+ 350710     374 root      0.0  9556 1276805 (udev-worker)
+ 420019     374 root      0.0  9568 2651661 (udev-worker)
+    374       1 root      0.0  9616 3262993 /usr/lib/systemd/systemd-udevd
+1853847 1853594 nvidia    0.0 90348 2045568 /home/nvidia/.vscode-server/extensions/openai.chatgpt-26.1111.21308-linux-arm64/bin/linux-aarch64/codex -c features.code_mode_host=true -c features.windows_sandbox_service=true app-server --analytics-default-enabled
+   1019       1 message+  0.0  7008 3262991 @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+    922       1 root      0.0  3908 3262991 bash /usr/local/sbin/thor-thermal-watchdog.sh
+1853630 1853553 nvidia    0.0 155604 2045571 /home/nvidia/.vscode-server/cli/servers/Stable-69047191fc427f2f92828279aae1d90d8eeda7ab/server/node /home/nvidia/.vscode-server/cli/servers/Stable-69047191fc427f2f92828279aae1d90d8eeda7ab/server/out/bootstrap-fork --type=agentHost --logsPath /home/nvidia/.vscode-server/data/logs/20261115T165107 --user-data-dir /home/nvidia/.vscode-server/data --telemetry-level all
+   2058       1 root      0.0 17152 3262989 /usr/sbin/NetworkManager --no-daemon
+ 351977  351166 nvidia    0.0 58820 1276793 gjs /usr/share/gnome-shell/extensions/ding@rastersoft.com/app/ding.js -E -P /usr/share/gnome-shell/extensions/ding@rastersoft.com/app
+      1       0 root      0.0 12244 3263003 /sbin/init 2
+@@POWER
+NV Power Mode: MAXN
+@@END

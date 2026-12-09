@@ -1,0 +1,94 @@
+@@HOST
+gpu-node1
+x86_64
+@@UPTIME
+154698.70 31620116.70
+@@LOAD
+5.71 9.89 17.71 8/26596 3010015
+224
+@@CPU
+cpu  99337513 109814448 81929513 3162011701 172482 0 803769 228280 0 0
+cpu  99337520 109814653 81929554 3162022659 172482 0 803770 228281 0 0
+@@MEM
+MemTotal:       2113703580 kB
+MemAvailable:   1055011132 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+@@DF
+/data	data           22323550848 19047074612 2151207400      90% /data
+/home	/dev/nvme0n1p1  7441183616 5232152008 1833941996      75% /home
+@@GPU
+0, GPU-072e0355-4950-c9a8-c479-cc0bbfb5ac45, NVIDIA B300 SXM6 AC, 100, 214597, 275040, 63, 1060.07, 1100.00
+1, GPU-69267ce8-0a02-31e0-5e91-01f4ef73f477, NVIDIA B300 SXM6 AC, 100, 213409, 275040, 67, 1078.76, 1100.00
+2, GPU-dcfce9cb-011d-937c-9df1-33e4933d53cb, NVIDIA B300 SXM6 AC, 100, 209629, 275040, 57, 1030.75, 1100.00
+3, GPU-45134e56-dca2-0b45-deca-fdf05a161f44, NVIDIA B300 SXM6 AC, 100, 210345, 275040, 67, 1068.14, 1100.00
+4, GPU-d1308a3a-bd4c-d069-5a01-fd99534401b1, NVIDIA B300 SXM6 AC, 0, 221412, 275040, 33, 249.03, 1100.00
+5, GPU-7819dc34-985a-59a8-30fc-daafe87073f6, NVIDIA B300 SXM6 AC, 0, 221412, 275040, 36, 247.46, 1100.00
+6, GPU-c837f0dc-1909-27bf-fb57-1257b191226d, NVIDIA B300 SXM6 AC, 0, 221316, 275040, 33, 247.32, 1100.00
+7, GPU-a7b4c08b-4add-9057-4e48-24f2fc1eef3d, NVIDIA B300 SXM6 AC, 0, 224656, 275040, 36, 243.04, 1100.00
+@@GPUAPPS
+GPU-072e0355-4950-c9a8-c479-cc0bbfb5ac45, 3339364, 3326
+GPU-072e0355-4950-c9a8-c479-cc0bbfb5ac45, 3344926, 211090
+GPU-69267ce8-0a02-31e0-5e91-01f4ef73f477, 3339723, 3326
+GPU-69267ce8-0a02-31e0-5e91-01f4ef73f477, 3344927, 209906
+GPU-dcfce9cb-011d-937c-9df1-33e4933d53cb, 3344928, 209466
+GPU-45134e56-dca2-0b45-deca-fdf05a161f44, 3344929, 210182
+GPU-d1308a3a-bd4c-d069-5a01-fd99534401b1, 3344549, 1004
+GPU-d1308a3a-bd4c-d069-5a01-fd99534401b1, 3347374, 220380
+GPU-7819dc34-985a-59a8-30fc-daafe87073f6, 3344550, 1004
+GPU-7819dc34-985a-59a8-30fc-daafe87073f6, 3347375, 220380
+GPU-c837f0dc-1909-27bf-fb57-1257b191226d, 3344726, 1004
+GPU-c837f0dc-1909-27bf-fb57-1257b191226d, 3347428, 220284
+GPU-a7b4c08b-4add-9057-4e48-24f2fc1eef3d, 273949, 3326
+GPU-a7b4c08b-4add-9057-4e48-24f2fc1eef3d, 3344727, 1004
+GPU-a7b4c08b-4add-9057-4e48-24f2fc1eef3d, 3347429, 220284
+@@PS
+ 273949 bob    147545 /data/bob/envs/proj/envs/model/bin/python /home/bob/proj/harness/services/model_server.py --port 18300 --checkpoint /data/bob/ckpt/model.pt --pid-file /home/bob/proj/harness/logs/model_gpu-node1_18300.pid
+3339364 bob     84711 /data/bob/envs/proj/envs/model/bin/python /home/bob/proj/harness/services/model_server.py --port 18301 --checkpoint /data/bob/ckpt/model.pt --pid-file /home/bob/proj/harness/logs/model_gpu-node1_18301.pid
+3339723 bob     84700 /data/bob/envs/proj/envs/model/bin/python /home/bob/proj/harness/services/model_server.py --port 18302 --checkpoint /data/bob/ckpt/model.pt --pid-file /home/bob/proj/harness/logs/model_gpu-node1_18302.pid
+3344549 bob     84624 ray::CheckpointEngineWorker
+3344550 bob     84624 ray::CheckpointEngineWorker
+3344726 bob     84623 ray::CheckpointEngineWorker
+3344727 bob     84623 ray::CheckpointEngineWorker
+3344926 bob     84622 ray::WorkerDict.actor_update_actor
+3344927 bob     84622 ray::WorkerDict.actor_update_actor
+3344928 bob     84622 ray::WorkerDict.actor_update_actor
+3344929 bob     84622 ray::WorkerDict.actor_update_actor
+3347374 bob     84578 VLLM::Worker_TP0
+3347375 bob     84578 VLLM::Worker_TP1
+3347428 bob     84576 VLLM::Worker_TP0
+3347429 bob     84576 VLLM::Worker_TP1
+@@CWD
+273949 
+3339364 
+3339723 
+3344549 
+3344550 
+3344726 
+3344727 
+3344926 
+3344927 
+3344928 
+3344929 
+3347374 
+3347375 
+3347428 
+3347429 
+@@TOP
+3010123 3010112 root      100 22972       0 nvidia-smi --query-gpu=index,uuid --format=csv,noheader,nounits
+3347374 3346799 bob   74.0 6924124 84578 VLLM::Worker_TP0
+3347375 3346799 bob   73.5 6989184 84578 VLLM::Worker_TP1
+3347428 3347203 bob   72.0 6731380 84576 VLLM::Worker_TP0
+3347429 3347203 bob   70.7 6755552 84576 VLLM::Worker_TP1
+3346799 3345995 bob   65.1 6460492 84588 VLLM::EngineCore
+3347203 3346098 bob   64.9 6430888 84585 VLLM::EngineCore
+3344926  275961 bob   37.5 172860196 84622 ray::WorkerDict.actor_update_actor
+3344928  275961 bob   37.4 172084752 84622 ray::WorkerDict.actor_update_actor
+3344929  275961 bob   37.2 172265492 84622 ray::WorkerDict.actor_update_actor
+3344927  275961 bob   37.2 171567472 84622 ray::WorkerDict.actor_update_actor
+3345995  278966 bob   33.9 3971264 84610 ray::PearVLLMServer
+ 273949       1 bob   31.3 6560480 147545 /data/bob/envs/proj/envs/model/bin/python /home/bob/proj/harness/services/model_server.py --port 18300 --checkpoint /data/bob/ckpt/model.pt --pid-file /home/bob/proj/harness/logs/model_gpu-node1_18300.pid
+3346098  278966 bob   28.6 3753732 84609 ray::PearVLLMServer
+   3134       1 root     21.1 679172 154670 mergerfs /pentas_data1/data:/pentas_data2/data:/pentas_data3/data /data -o rw,cache.files=auto-full,passthrough.io=rw,category.create=mfs,minfreespace=200G,fsname=data,dev,suid
+@@POWER
+@@END

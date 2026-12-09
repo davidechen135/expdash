@@ -1,0 +1,44 @@
+@@HOST
+APPEND4CE416BX42
+x86_64
+@@UPTIME
+413632.88 9872273.98
+@@LOAD
+0.12 0.20 0.15 1/2234 371980
+24
+@@CPU
+cpu  2290553 5314 1336095 987227407 312535 0 15991 0 0 0
+cpu  2290556 5314 1336097 987228606 312536 0 15991 0 0 0
+@@MEM
+MemTotal:       32521636 kB
+MemAvailable:   24417816 kB
+SwapTotal:       8388604 kB
+SwapFree:        8388216 kB
+@@DF
+/home	/dev/nvme0n1p2   982292956 58803776 873517724       7% /
+@@GPU
+0, GPU-f5a85b3c-4ff0-b6e1-425d-35d9f93f7326, NVIDIA GeForce RTX 3060, 0, 783, 12288, 57, 46.77, 170.00
+@@GPUAPPS
+GPU-f5a85b3c-4ff0-b6e1-425d-35d9f93f7326, 147141, 190
+@@PS
+ 147141 alice    158845 /usr/libexec/gnome-remote-desktop-daemon
+@@CWD
+147141 /
+@@TOP
+ 370408  370407 alice    4.0 380932    347 /home/alice/.config/Claude/claude-code/2.1.335/e72c0f72b1e3/claude --output-format stream-json --verbose --input-format stream-json --effort=high --model=claude-opus-5-5 --permission-prompt-tool=stdio --allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storag
+ 371957  371955 alice    2.1 25576       3 .venv/bin/python -
+ 236450  161996 alice    1.6 334228  89749 /snap/firefox/9322/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:52379 -prefMapHandle 1:310118 -jsInitHandle 2:161360 -parentBuildID 20261205010950 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {958bceb4-f0ee-4d9a-9e9c-bc715d45ecc2} -parentPid 161827 -crashHelperPid 161899 -crashHelper 6 -crashReporter 7 -greomni /snap/firefox/9322/usr/lib/firefox/omni.ja -appomni /snap/firefox/9322/usr/lib/firefox/browser/omni.j
+ 154324  154292 alice    1.1 293976 157215 /usr/share/code/code --type=gpu-process --ozone-platform=x11 --enable-crash-reporter=042cd268-cae0-4ccf-9c97-e28678cbb48f,no_channel --user-data-dir=/home/alice/.config/Code --gpu-preferences=WAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAQAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAAIAAAAAAAAAA== --shared-files --field-trial-handle=3,i,16746689640016854898,17213846396157048453,262144 --enable-features=Doc
+ 147141    2481 alice    0.7 541652 158845 /usr/libexec/gnome-remote-desktop-daemon
+ 166689  166270 alice    0.7 1040140 155123 /usr/lib/claude-desktop/claude-desktop --type=renderer --crashpad-handler-pid=166290 --enable-crash-reporter=abba1bf4-05b7-45ac-91dc-cc7b3f8474f2,no_channel --user-data-dir=/home/alice/.config/Claude --standard-schemes=cowork-artifact,cowork-file,claude-media,claude-simulator,app,claude-mcp-app,cowork-artifact-read --secure-schemes=cowork-artifact,cowork-file,claude-media,claude-simulator,app,claude-mcp-app,cowork-artifact-read --bypasscsp-schemes=cl
+ 255720  255719 alice    0.6 403072  73490 /home/alice/.config/Claude/claude-code/2.1.335/e72c0f72b1e3/claude --output-format stream-json --verbose --input-format stream-json --effort=high --model=claude-opus-5-5 --permission-prompt-tool=stdio --resume=84bb32c6-92fb-4419-8b5d-bdf51385f32e --allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_ses
+ 166261    2857 alice    0.5 397320 155124 /usr/lib/claude-desktop/claude-desktop
+   2857    2481 alice    0.4 662020 413615 /usr/bin/gnome-shell
+ 275493  275492 alice    0.4 344220  61880 /home/alice/.config/Claude/claude-code/2.1.335/e72c0f72b1e3/claude --output-format stream-json --verbose --input-format stream-json --effort=medium --model=claude-opus-5-5 --permission-prompt-tool=stdio --allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_stor
+ 161827    2857 alice    0.2 1054400 155815 /snap/firefox/9322/usr/lib/firefox/firefox
+ 166310  166267 alice    0.2 305080 155123 /usr/lib/claude-desktop/claude-desktop --type=gpu-process --gpu-recent-crash-count=0 --ozone-platform=x11 --crashpad-handler-pid=166290 --enable-crash-reporter=abba1bf4-05b7-45ac-91dc-cc7b3f8474f2,no_channel --user-data-dir=/home/alice/.config/Claude --gpu-preferences=YAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAASAAAAAAAAAABAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAwAAAAAAAAAAEAAAAAAAAACAAAAAAAAAAMAAAAAQAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAA== -
+   2499    2481 alice    0.1 21508  413618 /usr/bin/pipewire
+ 235518  235509 alice    0.1 105616  90178 /home/alice/.nvm/versions/node/v26.14.0/bin/node --disable-warning=ExperimentalWarning /home/alice/.config/Claude/local-agent-mode-sessions/4a897e41-ffdd-488d-ab63-ebad8a6598f9/9e9df7d0-dbe7-451e-9abd-3d7e2883c4b6/rpm/plugin_01CuM5Pkf5Rym3XGbrX7LAWS/dist/hub.mjs run
+ 151039       1 root      0.1 29012  157609 /usr/bin/containerd
+@@POWER
+@@END

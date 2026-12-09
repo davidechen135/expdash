@@ -1,0 +1,104 @@
+# DIAL 测速测试条件  2026-12-08 12:45:08
+
+## nvpmodel -q
+NV Power Mode: MAXN
+0
+
+## /etc/nv_tegra_release
+# R39 (release), REVISION: 2.1, GCID: 46758480, BOARD: generic, EABI: aarch64, DATE: Fri Aug  7 05:54:22 AM UTC 2026
+# KERNEL_VARIANT: oot
+TARGET_USERSPACE_LIB_DIR=nvidia
+TARGET_USERSPACE_LIB_DIR_PATH=usr/lib/aarch64-linux-gnu/nvidia
+
+## uname -a
+Linux localhost.localdomain 6.8.12-1021-tegra #1 SMP PREEMPT Thu Aug  6 21:56:04 PDT 2026 aarch64 aarch64 aarch64 GNU/Linux
+
+## Python / 包版本
+python 3.12.3
+torch 2.11.0+cu130 cuda 13.0 cudnn 91900
+device NVIDIA Thor capability (11, 0)
+transformers 4.52.0
+diffusers 0.30.2
+accelerate 1.3.0
+numpy 1.26.4
+
+## 测速前 GPU 进程检查 (ps aux | grep -i python)
+root 1080 /usr/bin/python3 /usr/local/bin/jtop --force
+root 1266 python3 /opt/nvidia/pva-allow-2/bin/nvidiaPvaAllowd.py 
+root 2601 /usr/bin/python3 /usr/local/bin/jtop --force
+root 2609 /usr/bin/python3 /usr/local/bin/jtop --force
+nvidia 20861 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 20862 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 20863 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 20866 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 20871 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 20874 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 20876 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 20877 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 351348 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 351632 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 351634 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 351635 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 351637 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 351642 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 351643 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 351644 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 351646 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 1984410 /usr/bin/python3 /usr/bin/update-manager --no-update
+nvidia 3006202 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 3006203 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 3006206 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 3006208 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 3006212 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 3006213 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 3006216 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+nvidia 3006218 python3 /usr/share/nvpmodel_indicator/nvpmodel_indicator.py 
+
+## 测速时刻 nvidia-smi（run1，VLM 加载完成后 3 秒抓取）
+# 注：Thor 统一内存，nvidia-smi 的进程列表不显示本测速的 python 进程；列表里只有 Xorg/gnome-shell，说明没有别人的 GPU 进程
+Tue Dec  8 12:45:59 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 595.78                 Driver Version: 595.78         CUDA Version: 13.2     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA Thor                    On  |   00000000:01:00.0 Off |                  N/A |
+| N/A   34C  N/A               5W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A          350959      G   /usr/lib/xorg/Xorg                       92MiB |
+|    0   N/A  N/A          351166      G   /usr/bin/gnome-shell                     53MiB |
++-----------------------------------------------------------------------------------------+
+
+## 测速期间 tegrastats 采样（run1，500 ms 间隔，节选 10 行；全量见 logs/tegrastats_1208_run1.log / _run2.log）
+12-08-2026 12:45:34 RAM 41703/125809MB (lfb 90x4MB) SWAP 570/2048MB (cached 51MB) CPU [5%@2601,0%@2601,1%@2601,2%@2601,0%@2601,2%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,94%@2601,0%@2601,0%@2601] cpu@31.968C/32.875C tj@34.093C/34.812C soc012@33.25C/33.406C gpu@34.093C/34.281C soc345@33.968C/34.812C VDD_GPU 20130mW/6563mW/26435mW VDD_CPU_SOC_MSS 11451mW/9343mW/11451mW VIN_SYS_5V0 10208mW/7105mW/10208mW VIN 65078mW/34377mW/67128mW
+12-08-2026 12:45:34 RAM 41853/125809MB (lfb 90x4MB) SWAP 570/2048MB (cached 51MB) CPU [4%@2601,0%@2601,0%@2601,1%@2601,0%@2601,2%@2601,0%@2601,1%@2601,0%@2601,1%@2601,0%@2601,70%@2601,0%@2601,0%@2601] cpu@32.843C/32.875C tj@35.562C/35.562C soc012@33.25C/33.406C gpu@35.187C/35.187C soc345@35.562C/35.562C VDD_GPU 26830mW/6896mW/26830mW VDD_CPU_SOC_MSS 13025mW/9403mW/13025mW VIN_SYS_5V0 11962mW/7185mW/11962mW VIN 66050mW/34888mW/67128mW
+12-08-2026 12:45:35 RAM 41853/125809MB (lfb 90x4MB) SWAP 570/2048MB (cached 51MB) CPU [6%@2601,0%@2601,0%@2601,14%@2601,2%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,53%@2601,0%@2601,0%@2601] cpu@33.625C/33.625C tj@36.156C/36.156C soc012@32.25C/33.406C gpu@36.062C/36.062C soc345@36.156C/36.156C VDD_GPU 29986mW/7262mW/29986mW VDD_CPU_SOC_MSS 13815mW/9473mW/13815mW VIN_SYS_5V0 12882mW/7275mW/12882mW VIN 89382mW/35739mW/89382mW
+12-08-2026 12:45:35 RAM 41853/125809MB (lfb 90x4MB) SWAP 570/2048MB (cached 51MB) CPU [7%@2601,0%@2601,0%@2601,73%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601] cpu@33.593C/33.625C tj@36.187C/36.187C soc012@32.312C/33.406C gpu@36.187C/36.187C soc345@36C/36.156C VDD_GPU 30381mW/7618mW/30381mW VDD_CPU_SOC_MSS 13815mW/9540mW/13815mW VIN_SYS_5V0 12677mW/7358mW/12882mW VIN 54974mW/36031mW/89382mW
+12-08-2026 12:45:36 RAM 41852/125809MB (lfb 90x4MB) SWAP 570/2048MB (cached 51MB) CPU [9%@2601,1%@2601,0%@2601,71%@2601,0%@2601,2%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601] cpu@33.718C/33.718C tj@36.312C/36.312C soc012@32.406C/33.406C gpu@35.937C/36.187C soc345@36.312C/36.312C VDD_GPU 30775mW/7964mW/30775mW VDD_CPU_SOC_MSS 14209mW/9610mW/14209mW VIN_SYS_5V0 12882mW/7441mW/12882mW VIN 65368mW/36462mW/89382mW
+12-08-2026 12:45:36 RAM 41852/125809MB (lfb 90x4MB) SWAP 570/2048MB (cached 51MB) CPU [8%@2601,0%@2601,0%@2601,70%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601] cpu@34.218C/34.218C tj@36.625C/36.625C soc012@32.593C/33.406C gpu@36.593C/36.593C soc345@36.625C/36.625C VDD_GPU 30775mW/8294mW/30775mW VDD_CPU_SOC_MSS 14209mW/9676mW/14209mW VIN_SYS_5V0 12882mW/7520mW/12882mW VIN 86948mW/37183mW/89382mW
+12-08-2026 12:45:37 RAM 41843/125809MB (lfb 90x4MB) SWAP 570/2048MB (cached 51MB) CPU [6%@2601,0%@2601,0%@2601,73%@2601,1%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601] cpu@34.156C/34.218C tj@36.5C/36.625C soc012@32.656C/33.406C gpu@35.906C/36.593C soc345@36.531C/36.625C VDD_GPU 29592mW/8594mW/30775mW VDD_CPU_SOC_MSS 13815mW/9734mW/14209mW VIN_SYS_5V0 12780mW/7594mW/12882mW VIN 62154mW/37530mW/89382mW
+12-08-2026 12:45:37 RAM 41843/125809MB (lfb 90x4MB) SWAP 570/2048MB (cached 51MB) CPU [7%@2601,0%@2601,0%@2601,73%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601] cpu@34.125C/34.218C tj@36.593C/36.625C soc012@32.843C/33.406C gpu@36.093C/36.593C soc345@36.593C/36.625C VDD_GPU 29197mW/8876mW/30775mW VDD_CPU_SOC_MSS 13815mW/9790mW/14209mW VIN_SYS_5V0 12882mW/7666mW/12882mW VIN 67790mW/37939mW/89382mW
+12-08-2026 12:45:38 RAM 41834/125809MB (lfb 90x4MB) SWAP 570/2048MB (cached 51MB) CPU [6%@2601,0%@2601,0%@2601,75%@2601,0%@2601,0%@2601,0%@2601,1%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601] cpu@34.281C/34.281C tj@36.718C/36.718C soc012@32.937C/33.406C gpu@36.187C/36.593C soc345@36.718C/36.718C VDD_GPU 29197mW/9147mW/30775mW VDD_CPU_SOC_MSS 14209mW/9849mW/14209mW VIN_SYS_5V0 12984mW/7737mW/12984mW VIN 62176mW/38258mW/89382mW
+12-08-2026 12:45:38 RAM 41834/125809MB (lfb 90x4MB) SWAP 570/2048MB (cached 51MB) CPU [6%@2601,0%@2601,0%@2601,73%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601,0%@2601] cpu@34.656C/34.656C tj@37.156C/37.156C soc012@33.062C/33.406C gpu@36.75C/36.75C soc345@37.156C/37.156C VDD_GPU 29197mW/9408mW/30775mW VDD_CPU_SOC_MSS 14209mW/9906mW/14209mW VIN_SYS_5V0 13086mW/7806mW/13086mW VIN 78524mW/38774mW/89382mW
+
+## tegrastats 汇总
+run1: 样本 79 条, VDD_GPU 峰值 30775 mW, VIN 峰值 89382 mW, GPU 温度峰值 37.75 C
+run2: 样本 77 条, VDD_GPU 峰值 31564 mW, VIN 峰值 86418 mW, GPU 温度峰值 38.75 C
+
+## 消融实验（2026-12-08 13:37:15 记录）
+- 权重：checkpoints/DIAL_checkpoints/DIAL-3B-fulldata（HF xpeng-robotics/DIAL_checkpoints，文件大小已与 HF 元数据核对）
+- 额外安装到本项目 venv：timm 1.0.15（DIAL 模型文件 import 需要）
+- torch.compile：TRITON_PTXAS_BLACKWELL_PATH=/usr/local/cuda/bin/ptxas（Cuda compilation tools, release 13.2, V13.2.86），缓存在 ~/alice/dial/.cache/
+- 测速前 nvidia-smi 只有 Xorg/gnome-shell；测速后快照见 logs/nvidia-smi_ablation_1208.txt
+- run1 tegrastats：VDD_GPU 峰值 40623 mW，GPU 温度峰值 45.843 C
+- run2 tegrastats：VDD_GPU 峰值 39834 mW，GPU 温度峰值 46.875 C
+- 真实画面评估：额外安装 pyarrow 26.0.1、pandas 到本项目 venv；数据 data/GR00T-Teleop-Sim（35 MB）
