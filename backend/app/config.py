@@ -45,6 +45,9 @@ class Project:
     checkpoint_dirs: list[str] = field(default_factory=list)
     media: list[str] = field(default_factory=lambda: ["{dir}/videos"])
     disk_usage: bool = True
+    layout: dict = field(default_factory=dict)    # 实验平台使用规则：路径 -> 放什么（see platform_rules.py）
+    readonly: list[str] = field(default_factory=list)  # paths inside the project that must not be modified
+    rules: dict = field(default_factory=dict)     # extra rules by section key
     doc_id: str | None = None                   # added from the web page (stored in SQLite), not config.yaml
 
 
@@ -62,6 +65,7 @@ class ServerConfig:
     projects: list[Project] = field(default_factory=list)
     agent: dict | None = None  # {socket_dir, skill_dirs}: let AI agents on this server queue jobs (see tunnels.py)
     disk_warn_pct: float | None = 90  # per-server override of the global threshold; None (config: false) = no disk warnings
+    rules: dict = field(default_factory=dict)  # extra 实验平台使用规则 by section key (+ "scope")
     launch: bool = False  # allow expdash's job queue to start jobs here (the only thing it ever writes to a server)
 
 
@@ -76,10 +80,27 @@ class AppConfig:
     du_interval_min: float = 30
     stall_minutes: float = 30
     companion_prefixes: list[str] = field(default_factory=list)
+    rules: dict = field(default_factory=dict)  # extra 实验平台使用规则 for every server, by section key
     path: str = ""
 
     def server(self, name: str) -> ServerConfig | None:
         return next((s for s in self.servers if s.name == name), None)
+
+
+def _rules(v) -> dict:
+    """`rules:` is {section: [rule, ...]}; a plain list means section "general"."""
+    if not v:
+        return {}
+    if isinstance(v, list):
+        return {"general": [str(x) for x in v]}
+    if not isinstance(v, dict):
+        raise ValueError("rules 应该是 {分区: [规则, ...]} 或规则列表")
+    from .platform_rules import SECTION_KEYS
+
+    bad = set(v) - set(SECTION_KEYS) - {"scope"}
+    if bad:
+        raise ValueError(f"rules 里不认识的分区：{', '.join(sorted(map(str, bad)))}（可用：{', '.join(SECTION_KEYS + ['scope'])}）")
+    return {k: [str(x) for x in (r if isinstance(r, list) else [r])] for k, r in v.items()}
 
 
 def load_config(path: str | os.PathLike | None = None) -> AppConfig:
@@ -104,6 +125,7 @@ def load_config(path: str | os.PathLike | None = None) -> AppConfig:
                 disks=list(s.get("disks") or ["/"]),
                 workdirs=list(s.get("workdirs") or []),
                 agent=dict(s["agent"]) if isinstance(s.get("agent"), dict) else None,
+                rules=_rules(s.get("rules")),
                 disk_warn_pct=None if w is False or w is None else float(w),
                 launch=bool(s.get("launch", False)) and not s.get("enabled", True) is False,
                 mine=MineRule(user=mine.get("user"), path_contains=list(mine.get("path_contains") or [])),
@@ -118,6 +140,9 @@ def load_config(path: str | os.PathLike | None = None) -> AppConfig:
                         checkpoint_dirs=list(pr.get("checkpoint_dirs") or []),
                         media=list(pr.get("media") or ["{dir}/videos"]),
                         disk_usage=bool(pr.get("disk_usage", True)),
+                        layout={str(k): str(v) for k, v in (pr.get("layout") or {}).items()},
+                        readonly=[str(x) for x in pr.get("readonly") or []],
+                        rules=_rules(pr.get("rules")),
                     )
                     for pr in (s.get("projects") or [])
                 ],
@@ -136,5 +161,6 @@ def load_config(path: str | os.PathLike | None = None) -> AppConfig:
         du_interval_min=float(raw.get("du_interval_min", 30)),
         stall_minutes=float(raw.get("stall_minutes", 30)),
         companion_prefixes=list(raw.get("companion_prefixes") or []),
+        rules=_rules(raw.get("rules")),
         path=str(p),
     )

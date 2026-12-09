@@ -1,6 +1,6 @@
 ---
 name: expdash-queue
-description: Queue training / evaluation / benchmark jobs on the user's GPU servers through expdash, so they start automatically when enough GPUs are idle. Use whenever a job should run on a remote server managed by expdash (shared GPU servers, Jetson boards, the local machine) — instead of starting it yourself over SSH — and to check, list or cancel queued jobs. Triggers: "排队", "等卡空了再跑", "queue this training", "submit to expdash", "跑一组 sweep", "run this on b300/thor when free".
+description: 实验平台（expdash）使用规则 and job queue. Use before doing ANY experiment work (training, evaluation, benchmarks, preprocessing, sweeps) on the user's servers or projects managed by expdash: read the platform rules (`expdash-job rules`), put files where the platform expects them, and queue jobs so they start when enough GPUs are idle — instead of starting them yourself over SSH. Also to check, list or cancel queued jobs. Triggers: "排队", "跑实验", "等卡空了再跑", "queue this training", "submit to expdash", "跑一组 sweep", "run this on b300/thor when free", "结果放哪".
 ---
 
 # Queue jobs with expdash
@@ -12,11 +12,22 @@ queue with the `expdash-job` command. **Do not start long jobs on these servers 
 no picking GPUs by hand): the queue checks GPUs are really free, never touches other people's processes, and records
 everything so the user can see it.
 
-## Rules
+## 实验平台使用规则 come first
+
+Every experiment on these machines goes through the platform. **Before any experiment work, run `expdash-job rules`**
+(on a server it defaults to that server; locally pass the name, e.g. `expdash-job rules local`) and follow it: the
+workflow (登记 → 试跑 → 排队 → 结果 → 汇报), naming, where every kind of file goes in each project, what is read-only,
+and this machine's limits. On servers the same rules are also in the project's CLAUDE.md (expdash block). If a rule
+doesn't fit the situation, ask the user — don't improvise a new layout or work around the platform.
+
+The queue enforces part of it: the log must be inside the project's log directory (not in a read-only one), and jobs
+submitted by an agent must have a `note` (purpose, what it's compared with, what changed).
+
+## Queue rules
 
 1. **Only through `expdash-job`.** Never SSH to a server to start, stop, kill or renice anything. expdash never stops
    running jobs either; if one must be stopped, tell the user.
-2. **Run `expdash-job servers` first.** It lists the servers that accept jobs, their GPUs (which are idle now),
+2. **Run `expdash-job rules` and `expdash-job servers` first.** It lists the servers that accept jobs, their GPUs (which are idle now),
    the `workdirs` you may use and the projects. Only those servers and directories work.
 3. **Write a job file, `check` it, then `submit` it.** Show the user the file (or summarise it) before submitting.
 4. **Submitted jobs wait for the user's approval** on the 排队 page (unless they switched that off). Tell them so,
@@ -39,7 +50,7 @@ command: |                      # run with `bash -lc` in workdir; activate the e
   python scripts/train.py --config configs/stage1.yaml --lr 3e-4 \
       --output_dir checkpoints/stage1_lr3e-4
 log: /data/alice/dial/logs/stage1_lr3e-4.log   # optional; default <project root>/<log dir>/<name>.log
-note: 对照 lr 1e-4 的那组，看收敛速度          # optional; why this job exists (shown to the user)
+note: 对照 lr 1e-4 的那组，看收敛速度          # why this job exists; required when an agent submits
 ```
 
 Several jobs sharing settings (queued in file order):
@@ -56,7 +67,7 @@ jobs:
     command: python train.py --lr 3e-4 --output_dir checkpoints/sweep_lr3e-4
 ```
 
-Fields: `server`, `name`, `workdir`, `command` are required; `gpus` (default 0), `log`, `note` optional; anything else
+Fields: `server`, `name`, `workdir`, `command` are required; `gpus` (default 0), `log` optional; `note` optional for people, required for agents; anything else
 is an error. `CUDA_VISIBLE_DEVICES` is set for you to the GPUs it gets — don't set it in the command, and use
 `--nproc_per_node` / device counts that match `gpus`. Output (stdout + stderr) is appended to the log; the log must
 not exist yet. Give every job its own output directory so jobs can't overwrite each other.
@@ -64,6 +75,7 @@ not exist yet. Give every job its own output directory so jobs can't overwrite e
 ## Commands
 
 ```bash
+expdash-job rules [SERVER]          # 实验平台使用规则 for this server (layout, naming, limits)
 expdash-job servers                 # what you can use, idle GPUs, queue length
 expdash-job check  jobs/x.job.yaml  # validate only (server-side checks too); queues nothing
 expdash-job submit jobs/x.job.yaml  # queue; prints ids, status (pending = waiting for approval)

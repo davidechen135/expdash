@@ -6,8 +6,10 @@ Per server in config.yaml:
     agent:
       socket_dir: ~/.expdash                   # the socket goes here; dir is chmod 700, socket 0600 (sshd default)
       skill_dirs: [~/.claude/skills]           # expdash-queue/ is (re)written here on every expdash start
+      memory_files: [~/proj/CLAUDE.md]         # 实验平台使用规则 kept in a marked block here (rest of the file untouched)
 
-Writes on the server: the socket dir and socket, and <skill_dir>/expdash-queue/{SKILL.md, expdash-job, endpoint}.
+Writes on the server: the socket dir and socket, <skill_dir>/expdash-queue/{SKILL.md, expdash-job, endpoint, server,
+RULES.md}, and the expdash block in each memory file.
 The tunnel is a plain `ssh -N -R` child process of expdash; it goes away when expdash stops.
 """
 from __future__ import annotations
@@ -33,7 +35,25 @@ def skill_payload(endpoint: str) -> dict[str, bytes]:
     return files
 
 
-def build_prepare_script(socket_dir: str, skill_dirs: list[str], files_for) -> str:
+# merge our block into a CLAUDE.md on the server (python3 is there: expdash-job needs it anyway)
+_MERGE_PY = (
+    "import base64,os,sys\n"
+    "p=os.path.expanduser(sys.argv[1]); blk=base64.b64decode(sys.argv[2]).decode()\n"
+    "B,E=%r,%r\n"
+    "old=open(p,encoding='utf-8').read() if os.path.exists(p) else ''\n"
+    "if B in old and E in old:\n"
+    " a=old.index(B); b=old.index(E,a)+len(E); rest=old[b:]\n"
+    " new=old[:a]+blk.rstrip('\\n')+('\\n'+rest.lstrip('\\n') if rest.strip() else '\\n')\n"
+    "else:\n"
+    " new=old+('' if not old else ('\\n' if old.endswith('\\n') else '\\n\\n'))+blk\n"
+    "if new!=old:\n"
+    " os.makedirs(os.path.dirname(p),exist_ok=True); t=p+'.expdash.tmp'; open(t,'w',encoding='utf-8').write(new); os.replace(t,p)\n"
+    "print('@@MEM',p)\n"
+)
+
+
+def build_prepare_script(socket_dir: str, skill_dirs: list[str], files_for, server: str = "",
+                         memory: list[tuple[str, str]] | None = None) -> str:
     """mkdir the socket dir (700), drop a stale socket, print its absolute path; then write the skill files.
     `files_for(sock)` gives the files once the socket path is known — so it's done in the shell via a placeholder."""
     lines = [
@@ -49,7 +69,17 @@ def build_prepare_script(socket_dir: str, skill_dirs: list[str], files_for) -> s
         for name, data in files_for().items():
             b64 = base64.b64encode(data).decode()
             lines.append(f"printf %s '{b64}' | base64 -d > \"$k/.{name}.tmp\" && mv -f -- \"$k/.{name}.tmp\" \"$k/{name}\"")
-        lines += ['sed -i "s#@@SOCK@@#$s#" "$k/endpoint"', 'chmod 755 "$k/expdash-job"', 'echo "@@SKILL $k"']
+        lines += ['sed -i "s#@@SOCK@@#$s#" "$k/endpoint"', 'chmod 755 "$k/expdash-job"']
+        if server:
+            lines.append(f"printf '%s\\n' {_q(server)} > \"$k/server\"")
+        lines.append('echo "@@SKILL $k"')
+    if memory:
+        from .platform_rules import BEGIN, END
+
+        py = _MERGE_PY % (BEGIN, END)
+        for path, block in memory:
+            b64 = base64.b64encode(block.encode()).decode()
+            lines.append(f"python3 -c {_q(py)} {_q(path)} '{b64}' || echo \"@@ERR memory {path}\"")
     return "\n".join(lines) + "\n"
 
 
@@ -83,7 +113,12 @@ class Tunnels:
         agent = s.agent
         sock_dir = norm_path(agent.get("socket_dir") or "~/.expdash", "socket_dir")
         skill_dirs = [norm_path(d, "skill_dir") for d in agent.get("skill_dirs") or []]
-        script = build_prepare_script(sock_dir, skill_dirs, lambda: skill_payload("unix:@@SOCK@@"))
+        from .platform_rules import managed_block, render_rules
+
+        rules_md = render_rules(self.cfg, s)
+        memory = [(norm_path(m, "memory_file"), managed_block(rules_md)) for m in agent.get("memory_files") or []]
+        script = build_prepare_script(sock_dir, skill_dirs, lambda: {**skill_payload("unix:@@SOCK@@"), "RULES.md": rules_md.encode()},
+                                      server=s.name, memory=memory)
         out = await self.poller.exec(s, script, timeout=60)
         out = out if isinstance(out, str) else out.decode(errors="replace")
         if "@@ERR" in out:

@@ -131,7 +131,7 @@ def test_job_api(tmp_path, monkeypatch):
         for bad in ({"workdir": "/data/bob/x"}, {"workdir": "/data/alice/../bob"}, {"workdir": "data/alice"},
                     {"name": "a b"}, {"server": "orin"}, {"log": "/tmp/x.log"}, {"gpus": 99}):
             assert c.post("/api/jobs", json={**body, "name": "x", **bad}, headers=web).status_code in (400, 403, 404, 422), bad
-        a = c.post("/api/jobs", json={**body, "name": "agent_job"}, headers=agent).json()
+        a = c.post("/api/jobs", json={**body, "name": "agent_job", "note": "t"}, headers=agent).json()
         assert a["status"] == "pending" and a["source"] == "agent"
         assert c.post(f"/api/jobs/{a['id']}/approve", headers=agent).status_code == 403
         assert c.post(f"/api/jobs/{a['id']}/approve", headers=web).json()["status"] == "queued"
@@ -195,7 +195,7 @@ def test_agent_gateway_only_exposes_the_queue(tmp_path, monkeypatch):
     importlib.reload(app.config)
     importlib.reload(app.main)
     web = {"X-Expdash-Client": "web"}
-    good = "server: b300\nname: gw_a\nworkdir: /data/alice/dial\ngpus: 1\ncommand: python t.py\n"
+    good = "server: b300\nname: gw_a\nworkdir: /data/alice/dial\ngpus: 1\ncommand: python t.py\nnote: test\n"
     with TestClient(app.main.app) as c, TestClient(build_gateway(app.main.app)) as g:
         # no header needed on the gateway, but everything is "agent"
         r = g.post("/api/jobs/file", json={"text": good, "dry_run": True}).json()
@@ -204,7 +204,7 @@ def test_agent_gateway_only_exposes_the_queue(tmp_path, monkeypatch):
         a = g.post("/api/jobs/file", json={"text": good}).json()["jobs"][0]
         assert a["status"] == "pending" and a["source"] == "agent"
         # all-or-nothing: second job invalid -> nothing from the file is queued
-        two = "defaults: {server: b300, workdir: /data/alice/dial}\njobs:\n  - {name: ok1, command: x}\n  - {name: bad, command: y, workdir: /etc}\n"
+        two = "defaults: {server: b300, workdir: /data/alice/dial, note: t}\njobs:\n  - {name: ok1, command: x}\n  - {name: bad, command: y, workdir: /etc}\n"
         r = g.post("/api/jobs/file", json={"text": two})
         assert r.status_code == 400 and "bad" in r.json()["detail"]
         assert [j["name"] for j in g.get("/api/jobs").json()["jobs"]] == ["gw_a"]
@@ -242,3 +242,54 @@ def test_prepare_script_sets_up_socket_dir_and_skill(tmp_path, monkeypatch):
         assert os.access(k / "expdash-job", os.X_OK)
         r = subprocess.run([str(k / "expdash-job"), "list"], capture_output=True, text=True, env={"PATH": os.environ["PATH"]})
         assert r.returncode == 1 and "连不上 expdash" in r.stderr and "不要自己 SSH" in r.stderr
+
+
+def test_platform_rules_render_merge_and_enforce(tmp_path, monkeypatch):
+    import importlib
+
+    from app.config import load_config
+    from app.platform_rules import BEGIN, END, managed_block, merge_block, render_rules
+
+    cfg = load_config(Path(__file__).resolve().parents[2] / "examples/demo/config.yaml")
+    md = render_rules(cfg, cfg.servers[0])
+    assert md.startswith("# 实验平台（expdash）使用规则") and "## 8. 平台范围" in md and "| 路径 | 放什么 |" in md
+    # the CLAUDE.md block replaces itself and leaves the user's own text alone
+    mine = "# 我的笔记\n别动这里\n"
+    once = merge_block(mine, managed_block("v1"))
+    twice = merge_block(once + "后面也是我的\n", managed_block("v2"))
+    assert twice.count(BEGIN) == 1 and "v1" not in twice and "v2" in twice
+    assert twice.startswith(mine) and twice.endswith("后面也是我的\n")
+    # same merge, as run on the server (python3 one-liner from the prepare script)
+    from app.tunnels import build_prepare_script, skill_payload
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    mem = tmp_path / "proj/CLAUDE.md"
+    mem.parent.mkdir()
+    mem.write_text(mine)
+    for v in ("v1", "v2"):
+        script = build_prepare_script("~/.expdash", ["~/proj/.claude/skills"], lambda: {**skill_payload("unix:@@SOCK@@"), "RULES.md": b"r"},
+                                      server="gpu1", memory=[("~/proj/CLAUDE.md", managed_block(v))])
+        out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env={"HOME": str(tmp_path), "PATH": os.environ["PATH"]}).stdout
+        assert "@@ERR" not in out and "@@MEM" in out
+    text = mem.read_text()
+    assert text.startswith(mine) and text.count(BEGIN) == 1 and text.count(END) == 1 and "v2" in text and "v1" not in text
+    k = tmp_path / "proj/.claude/skills/expdash-queue"
+    assert (k / "server").read_text().strip() == "gpu1" and (k / "RULES.md").read_text() == "r"
+
+    # enforcement: log inside the project's log dir, not read-only; agent jobs need a note
+    monkeypatch.setenv("EXPDASH_DATA", str(tmp_path / "data"))
+    import app.config
+    import app.main
+    from app.gateway import build_gateway
+
+    importlib.reload(app.config)
+    importlib.reload(app.main)
+    with TestClient(app.main.app) as c, TestClient(build_gateway(app.main.app)) as g:
+        base = {"server": "b300", "name": "r1", "workdir": "/data/alice/dial", "command": "x", "note": "对照"}
+        r = c.post("/api/jobs?dry_run=true", json={**base, "log": "/data/alice/dial/elsewhere/r1.log"}, headers={"X-Expdash-Client": "web"})
+        assert r.status_code == 400 and "日志目录" in r.json()["detail"]
+        r = g.post("/api/jobs?dry_run=true", json={**base, "note": ""})
+        assert r.status_code == 400 and "note" in r.json()["detail"]
+        assert g.post("/api/jobs?dry_run=true", json=base).status_code == 200
+        rules = g.get("/api/rules", params={"server": "b300"}).json()["markdown"]
+        assert "实验平台（expdash）使用规则" in rules and g.get("/api/rules", params={"server": "nope"}).status_code == 404

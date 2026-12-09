@@ -8,7 +8,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .jobs import MAX_GPUS, NAME_RE, IDLE_SECONDS, JobError, check_in_workdirs, default_log
+from .jobs import MAX_GPUS, NAME_RE, IDLE_SECONDS, JobError, _under, check_in_workdirs, default_log
 
 router = APIRouter()
 CLIENTS = ("web", "agent", "cli")
@@ -47,17 +47,37 @@ class JobIn(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
 
 
-def _validate(request: Request, body: JobIn) -> dict:
+def _check_platform_layout(s, workdir: str, logp: str) -> None:
+    """实验平台使用规则 · 文件放置: a job in a project must log into that project's log dirs (else the platform
+    can't find the run), and can't log into a read-only part of it."""
+    for p in s.projects:
+        root = p.root.rstrip("/")
+        if not (_under(workdir, root) or _under(logp, root)):
+            continue
+        ro = [f"{root}/{r.strip('/')}" for r in p.readonly]
+        if any(_under(logp, r) for r in ro):
+            raise HTTPException(400, f"日志不能写在只读目录里：{logp}（项目 {p.name} 的只读目录：{', '.join(p.readonly)}）")
+        dirs = [f"{root}/{d.strip('/')}" for d in p.log_dirs]
+        if not any(_under(logp, d) for d in dirs):
+            raise HTTPException(400, f"按平台规则，日志要放在项目 {p.name} 的日志目录里（{', '.join(dirs)}），"
+                                     f"否则平台发现不了这个实验：{logp}。不写 log 就用默认位置。")
+        return
+
+
+def _validate(request: Request, body: JobIn, kind: str = "web") -> dict:
     s = _server(request, body.server)
     if not NAME_RE.match(body.name):
         raise HTTPException(400, "任务名只能用字母、数字、中文、下划线、点和短横线，最长 80 个字符")
     if not body.command.strip():
         raise HTTPException(400, "命令不能为空")
+    if kind == "agent" and not (body.note or "").strip():
+        raise HTTPException(400, "按平台规则，Agent 提交的实验要写 note：目的、和哪组对照、改了什么")
     try:
         workdir = check_in_workdirs(s, body.workdir, "工作目录")
         logp = check_in_workdirs(s, body.log or default_log(s, workdir, body.name), "日志路径")
     except JobError as e:
         raise HTTPException(400, str(e))
+    _check_platform_layout(s, workdir, logp)
     data = (request.app.state.poller.state.get(s.name) or {}).get("data") or {}
     n_gpus = len(data.get("gpus", []))
     if n_gpus and body.gpus > n_gpus:
@@ -102,6 +122,21 @@ def _enrich(request: Request, jobs: list[dict]) -> list[dict]:
     return out
 
 
+def rules_for(request: Request, server: str) -> dict:
+    from .platform_rules import render_rules
+
+    s = request.app.state.cfg.server(server)
+    if s is None or not s.enabled:
+        raise HTTPException(404, f"没有服务器 {server}")
+    return {"server": s.name, "markdown": render_rules(request.app.state.cfg, s)}
+
+
+@router.get("/api/rules")
+def rules(request: Request, server: str):
+    """实验平台使用规则 for one server (markdown)."""
+    return rules_for(request, server)
+
+
 @router.get("/api/jobs")
 def list_jobs(request: Request, _kind: str = Depends(client_kind)):
     q = _q(request)
@@ -127,7 +162,7 @@ def _queue(request: Request, data: dict, kind: str) -> dict:
 
 
 def add_job_as(request: Request, body: JobIn, kind: str, dry_run: bool = False):
-    data = _validate(request, body)
+    data = _validate(request, body, kind)
     if dry_run:  # validation only: what would be queued
         return {**data, "status": "dry_run", "would_need_approval": kind != "web" and not _q(request).agent_auto()}
     return _queue(request, data, kind)
@@ -154,7 +189,7 @@ def add_file_as(request: Request, body: JobFileIn, kind: str):
     checked = []
     for i, it in enumerate(items, 1):
         try:
-            checked.append(_validate(request, JobIn(**it)))
+            checked.append(_validate(request, JobIn(**it), kind))
         except HTTPException as e:
             raise HTTPException(e.status_code, f"{it['name']}：{e.detail}" if len(items) > 1 else e.detail)
         except ValueError as e:  # pydantic

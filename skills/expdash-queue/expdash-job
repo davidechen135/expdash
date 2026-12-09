@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """expdash-job: put training jobs in expdash's queue (from a terminal or an AI agent).
 
+    expdash-job rules  [SERVER]            实验平台使用规则 for a server (default: the server this copy was synced to)
     expdash-job servers                    servers that accept jobs, their idle GPUs, workdirs and projects
     expdash-job check  FILE.job.yaml       validate a job file; queues nothing
     expdash-job submit FILE.job.yaml       queue the job(s) in the file (all are validated first)
@@ -47,6 +48,11 @@ class UnixConnection(http.client.HTTPConnection):
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.settimeout(self.timeout)
         self.sock.connect(self.unix_path)
+
+
+def this_server() -> str | None:
+    f = os.path.join(HERE, "server")
+    return open(f).read().strip() or None if os.path.exists(f) else None
 
 
 def client() -> str:
@@ -113,6 +119,7 @@ def read_file(path: str) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="expdash-job", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("rules").add_argument("server", nargs="?")
     sub.add_parser("servers")
     for name in ("check", "submit"):
         sub.add_parser(name).add_argument("file")
@@ -123,7 +130,13 @@ def main(argv=None) -> int:
         sub.add_parser(name).add_argument("id")
     a = ap.parse_args(argv)
     try:
-        if a.cmd == "servers":
+        if a.cmd == "rules":
+            name = a.server or this_server()
+            if not name:
+                names = ", ".join(req("GET", "/api/jobs")["servers"]) or "无"
+                raise CliError(f"要指定服务器：expdash-job rules <服务器>（可选：{names}；本机通常是 local）")
+            print(req("GET", "/api/rules", server=name)["markdown"])
+        elif a.cmd == "servers":
             info = req("GET", "/api/jobs")
             if not info["servers"]:
                 print("没有服务器开启排队启动")

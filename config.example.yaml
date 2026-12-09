@@ -30,6 +30,9 @@ servers:
     # agent:                          # 可选（需要 launch: true）：让这台服务器上的 Claude 也能排队
     #   socket_dir: ~/.expdash        #   expdash 运行时用 SSH 反向隧道把一个只能排队的接口连到这个目录里的 socket
     #   skill_dirs: [~/.claude/skills]  # 每次启动把 expdash-queue skill 同步到这里
+    #   memory_files: [/data/yourname/myproject/CLAUDE.md]  # 实验平台使用规则写进这些 CLAUDE.md（只改 expdash 区块）
+    # rules:                          # 可选：这台机器的平台规则（分区同顶层 rules，另有 scope = 平台范围）
+    #   scope: [只用 /data/yourname/，/home 不放大文件]
     # launch: true                    # 可选：允许「排队」页在 GPU 空闲时启动你的任务（只在 workdirs 里，不会停止任何进程）
     projects:                         # 任务发现：在 root 下的 log_dirs 里找 *.log / *.out
       - name: 我的项目
@@ -38,6 +41,11 @@ servers:
         result_dirs: [results]        # 结果文件（json / yaml / csv / md / txt）；与日志同名的会关联到任务
         checkpoint_dirs: [checkpoints]  # checkpoints/<模型>/checkpoint-<step>、trainer_state.json
         # patterns: ["*.log", "*.out", "events.out.tfevents.*"]   # 也可以把 TensorBoard 目录当成任务
+        # layout:                     # 可选：给 agent 看的目录约定（实验平台使用规则 · 文件放置）；不写就按上面的目录生成
+        #   jobs/: 任务文件 `<实验名>.job.yaml`
+        #   logs/<阶段>/: 日志 `<实验名>.log`
+        #   upstream/: 上游代码，只读
+        # readonly: [upstream/]       # 可选：项目里不能改的目录；排队任务的日志也不能写进去
     mine:
       user: yourname                  # 该用户的进程视为"我的"
 
