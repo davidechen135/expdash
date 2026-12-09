@@ -39,8 +39,13 @@ async def lifespan(app: FastAPI):
 
     app.state.notifier = Notifier(store, mock=MOCK)
     poller.start()
-    app.state.cfg, app.state.store, app.state.poller = cfg, store, poller
+    from .jobs import JobQueue
+
+    jobs = JobQueue(poller, store, cfg)
+    jobs.start()
+    app.state.cfg, app.state.store, app.state.poller, app.state.jobs = cfg, store, poller, jobs
     yield
+    await jobs.stop()
     await poller.stop()
 
 
@@ -73,6 +78,10 @@ app.include_router(assistant_router)
 from .assistant_cc import router as assistant_cc_router  # noqa: E402
 
 app.include_router(assistant_cc_router)
+
+from .api_jobs import router as jobs_router  # noqa: E402
+
+app.include_router(jobs_router)
 
 
 def _poller(app_: FastAPI) -> Poller:

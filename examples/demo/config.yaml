@@ -24,6 +24,7 @@ servers:
     ssh_hosts: [b300]                 # ~/.ssh/config 中的 Host 别名，按顺序尝试
     disks: [/data, /home]
     workdirs: [/data/alice/]         # 仅这些目录属于你
+    launch: true                      # 允许「排队」页在空闲时启动你的任务（只在 workdirs 里）
     projects:                         # 任务发现：在 root 下的 log_dirs 里找 *.log / *.out
       - name: DIAL 复现
         root: /data/alice/dial
@@ -43,6 +44,7 @@ servers:
     ssh_hosts: [thor, thor-internal]  # 同一台机器的两条线路，第一条不通时用第二条
     disks: [/]
     workdirs: [~/alice/]
+    launch: true                      # 允许「排队」页在空闲时启动你的任务（只在 workdirs 里）
     projects:
       - name: DIAL 推理延迟
         root: ~/alice/dial
@@ -59,6 +61,7 @@ servers:
     local: true
     disks: [/home]
     workdirs: [~/workspace/]
+    launch: true                      # 允许「排队」页在空闲时启动你的任务（只在 workdirs 里）
     projects:
       - name: sim PPO
         root: ~/workspace/sim

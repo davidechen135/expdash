@@ -628,3 +628,62 @@ export const assistantApi = {
     }
   },
 }
+
+// ======================================================================= job queue
+export type JobStatus = 'pending' | 'queued' | 'launching' | 'launched' | 'failed' | 'cancelled' | 'unknown'
+export interface Job {
+  id: string
+  server: string
+  name: string
+  workdir: string
+  command: string
+  gpus: number
+  log: string
+  log_abs?: string
+  note?: string
+  status: JobStatus
+  source: 'web' | 'agent' | 'cli'
+  order: number
+  created: number
+  position?: number
+  waiting?: string
+  gpu_ids?: number[]
+  pid?: number
+  started_at?: number
+  error?: string | null
+  output_tail?: string
+  run?: { path: string; status: RunStatus }
+}
+export interface JobServer {
+  label: string
+  paused: boolean
+  online: boolean
+  gpus: { index: number; idle_for: number; reserved: boolean }[]
+  idle: number[]
+  workdirs: string[]
+  projects: { name: string; root: string }[]
+}
+export interface JobsInfo { jobs: Job[]; servers: Record<string, JobServer>; agent_auto: boolean; idle_seconds: number }
+export type JobIn = Pick<Job, 'server' | 'name' | 'workdir' | 'command' | 'gpus'> & { log?: string; note?: string }
+
+async function jobReq<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { 'X-Expdash-Client': 'web' }
+  if (body) headers['Content-Type'] = 'application/json'
+  const r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  if (!r.ok) {
+    const d = (await r.json().catch(() => null))?.detail
+    throw new Error(typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg: string }) => x.msg).join('；') : `${r.status}`)
+  }
+  return r.json()
+}
+
+export const jobsApi = {
+  list: () => jobReq<JobsInfo>('GET', '/api/jobs'),
+  add: (j: JobIn) => jobReq<Job>('POST', '/api/jobs', j),
+  cancel: (id: string) => jobReq<Job>('POST', `/api/jobs/${encodeURIComponent(id)}/cancel`),
+  approve: (id: string) => jobReq<Job>('POST', `/api/jobs/${encodeURIComponent(id)}/approve`),
+  forget: (id: string) => jobReq<{ ok: boolean }>('DELETE', `/api/jobs/${encodeURIComponent(id)}`),
+  reorder: (server: string, ids: string[]) => jobReq<{ ok: boolean }>('POST', '/api/jobs/reorder', { server, ids }),
+  pause: (server: string, paused: boolean) => jobReq<{ ok: boolean }>('POST', '/api/jobs/pause', { server, paused }),
+  settings: (agent_auto: boolean) => jobReq<{ agent_auto: boolean }>('PUT', '/api/jobs/settings', { agent_auto }),
+}

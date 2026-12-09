@@ -1,0 +1,205 @@
+"""Job queue endpoints. Every endpoint requires the header `X-Expdash-Client: web|agent|cli` and a localhost Host header:
+a web page on another site can't set custom headers without a CORS preflight (which this server never answers), and
+the Host check stops DNS-rebinding. Jobs from agents/CLI wait for approval on the page unless that's switched off."""
+from __future__ import annotations
+
+import time
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from .jobs import MAX_GPUS, NAME_RE, IDLE_SECONDS, JobError, check_in_workdirs, default_log
+
+router = APIRouter()
+CLIENTS = ("web", "agent", "cli")
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]", "::1", "testserver")
+
+
+def client_kind(request: Request) -> str:
+    kind = request.headers.get("x-expdash-client", "")
+    if kind not in CLIENTS:
+        raise HTTPException(403, "排队接口需要请求头 X-Expdash-Client: web / agent / cli")
+    if (request.url.hostname or "") not in LOCAL_HOSTS:
+        raise HTTPException(403, "只接受本机访问")
+    return kind
+
+
+def _q(request: Request):
+    return request.app.state.jobs
+
+
+def _server(request: Request, name: str):
+    s = request.app.state.cfg.server(name)
+    if s is None:
+        raise HTTPException(404, f"没有服务器 {name}")
+    if not s.enabled or not s.launch:
+        raise HTTPException(403, f"{name} 没有开启排队启动（config.yaml 里该服务器加 launch: true）")
+    return s
+
+
+class JobIn(BaseModel):
+    server: str = Field(max_length=100)
+    name: str = Field(max_length=80)
+    workdir: str = Field(max_length=1000)
+    command: str = Field(min_length=1, max_length=20000)
+    gpus: int = Field(default=0, ge=0, le=MAX_GPUS)
+    log: str | None = Field(default=None, max_length=1000)
+    note: str | None = Field(default=None, max_length=2000)
+
+
+def _validate(request: Request, body: JobIn) -> dict:
+    s = _server(request, body.server)
+    if not NAME_RE.match(body.name):
+        raise HTTPException(400, "任务名只能用字母、数字、中文、下划线、点和短横线，最长 80 个字符")
+    if not body.command.strip():
+        raise HTTPException(400, "命令不能为空")
+    try:
+        workdir = check_in_workdirs(s, body.workdir, "工作目录")
+        logp = check_in_workdirs(s, body.log or default_log(s, workdir, body.name), "日志路径")
+    except JobError as e:
+        raise HTTPException(400, str(e))
+    data = (request.app.state.poller.state.get(s.name) or {}).get("data") or {}
+    n_gpus = len(data.get("gpus", []))
+    if n_gpus and body.gpus > n_gpus:
+        raise HTTPException(400, f"{s.name} 只有 {n_gpus} 张卡，不能要 {body.gpus} 张")
+    for j in _q(request).jobs():
+        if j["server"] == s.name and j["status"] in ("pending", "queued", "launching") and (j["name"] == body.name or j["log"] == logp):
+            raise HTTPException(409, f"队列里已经有同名任务或同一个日志文件：{j['name']}")
+    return {"server": s.name, "name": body.name, "workdir": workdir, "command": body.command.strip("\n"),
+            "gpus": body.gpus, "log": logp, "note": body.note or ""}
+
+
+def _enrich(request: Request, jobs: list[dict]) -> list[dict]:
+    q, poller = _q(request), request.app.state.poller
+    pos: dict[str, int] = {}
+    out = []
+    for j in jobs:
+        j = dict(j)
+        if j["status"] == "queued":
+            pos[j["server"]] = pos.get(j["server"], 0) + 1
+            j["position"] = pos[j["server"]]
+            if q.paused(j["server"]):
+                j["waiting"] = "队列已暂停"
+            elif j["position"] > 1:
+                j["waiting"] = f"排第 {j['position']} 位，等前面的任务先启动"
+            else:
+                st = q.gpu_state(j["server"])
+                if not st["online"]:
+                    j["waiting"] = "服务器离线或数据过期，恢复后再判断"
+                elif j["gpus"] == 0:
+                    j["waiting"] = "下一轮检查时启动"
+                else:
+                    ready = len(st["idle"])
+                    almost = [g for g in st["gpus"] if 0 < g["idle_for"] < IDLE_SECONDS and not g["reserved"]]
+                    j["waiting"] = f"需要 {j['gpus']} 张空闲卡，现在空闲 {ready} 张" + (
+                        f"（另有 {len(almost)} 张刚空出来，持续空闲 {IDLE_SECONDS // 60} 分钟后计入）" if almost else "")
+        if j["status"] == "launched":
+            tr = poller.trackers.get(j["server"])
+            run = tr.runs.get(j.get("log_abs") or j["log"]) if tr else None
+            if run:
+                j["run"] = {"path": run["path"], "status": run["status"]}
+        out.append(j)
+    return out
+
+
+@router.get("/api/jobs")
+def list_jobs(request: Request, _kind: str = Depends(client_kind)):
+    q = _q(request)
+    servers = {}
+    for s in request.app.state.cfg.servers:
+        if s.enabled and s.launch:
+            st = q.gpu_state(s.name)
+            servers[s.name] = {"label": s.label, "paused": q.paused(s.name), "online": st["online"], "gpus": st["gpus"],
+                               "idle": st["idle"], "workdirs": s.workdirs,
+                               "projects": [{"name": p.name, "root": p.root} for p in s.projects]}
+    return {"jobs": _enrich(request, q.jobs()), "servers": servers, "agent_auto": q.agent_auto(), "idle_seconds": IDLE_SECONDS}
+
+
+@router.post("/api/jobs")
+def add_job(request: Request, body: JobIn, kind: str = Depends(client_kind), dry_run: bool = False):
+    q = _q(request)
+    data = _validate(request, body)
+    if dry_run:  # validation only: what would be queued
+        return {**data, "status": "dry_run", "would_need_approval": kind != "web" and not q.agent_auto()}
+    orders = [j.get("order", 0) for j in q.jobs()]
+    needs_ok = kind != "web" and not q.agent_auto()
+    data.update(status="pending" if needs_ok else "queued", order=(max(orders) + 1) if orders else 1, source=kind,
+                submitted_at=time.time())
+    jid = request.app.state.store.add_doc("job", data)
+    return _enrich(request, [q.get(jid)])[0]
+
+
+class Reorder(BaseModel):
+    server: str
+    ids: list[str] = Field(max_length=500)
+
+
+@router.post("/api/jobs/reorder")
+def reorder(request: Request, body: Reorder, _kind: str = Depends(client_kind)):
+    q = _q(request)
+    jobs = {j["id"]: j for j in q.jobs() if j["server"] == body.server and j["status"] in ("pending", "queued")}
+    if set(body.ids) != set(jobs):
+        raise HTTPException(409, "队列刚刚变了，刷新后再排")
+    slots = sorted(j.get("order", 0) for j in jobs.values())
+    for jid, order in zip(body.ids, slots):
+        q.save(jobs[jid], order=order)
+    return {"ok": True}
+
+
+def _get(request: Request, jid: str) -> dict:
+    j = _q(request).get(jid)
+    if j is None:
+        raise HTTPException(404, "没有这个排队任务")
+    return j
+
+
+@router.post("/api/jobs/{jid}/approve")
+def approve(request: Request, jid: str, kind: str = Depends(client_kind)):
+    if kind != "web":
+        raise HTTPException(403, "只能在 expdash 页面上批准")
+    j = _get(request, jid)
+    if j["status"] != "pending":
+        raise HTTPException(409, "这个任务不在待批准状态")
+    return _enrich(request, [_q(request).save(j, status="queued", approved_at=time.time())])[0]
+
+
+@router.post("/api/jobs/{jid}/cancel")
+def cancel(request: Request, jid: str, _kind: str = Depends(client_kind)):
+    j = _get(request, jid)
+    if j["status"] not in ("pending", "queued"):
+        raise HTTPException(409, "只能取消还没启动的任务；已经启动的请到服务器上自己处理")
+    return _enrich(request, [_q(request).save(j, status="cancelled", cancelled_at=time.time())])[0]
+
+
+@router.delete("/api/jobs/{jid}")
+def forget(request: Request, jid: str, _kind: str = Depends(client_kind)):
+    """Remove the local record of a finished/cancelled job. Doesn't touch the server."""
+    j = _get(request, jid)
+    if j["status"] in ("pending", "queued", "launching"):
+        raise HTTPException(409, "排队中的任务请先取消")
+    request.app.state.store.delete_doc("job", jid)
+    return {"ok": True}
+
+
+class Pause(BaseModel):
+    server: str
+    paused: bool
+
+
+@router.post("/api/jobs/pause")
+def pause(request: Request, body: Pause, _kind: str = Depends(client_kind)):
+    _server(request, body.server)
+    _q(request).set_paused(body.server, body.paused)
+    return {"ok": True}
+
+
+class Settings(BaseModel):
+    agent_auto: bool
+
+
+@router.put("/api/jobs/settings")
+def settings(request: Request, body: Settings, kind: str = Depends(client_kind)):
+    if kind != "web":
+        raise HTTPException(403, "只能在 expdash 页面上修改")
+    request.app.state.store.set_kv("jobs_agent_auto", "1" if body.agent_auto else "0")
+    return {"agent_auto": body.agent_auto}

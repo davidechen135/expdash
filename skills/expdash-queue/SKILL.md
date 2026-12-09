@@ -1,0 +1,88 @@
+---
+name: expdash-queue
+description: Queue training / evaluation / benchmark jobs on the user's GPU servers through expdash, so they start automatically when enough GPUs are idle. Use whenever a job should run on a remote server managed by expdash (shared GPU servers, Jetson boards, the local machine) — instead of starting it yourself over SSH — and to check, list or cancel queued jobs. Triggers: "排队", "等卡空了再跑", "queue this training", "submit to expdash", "跑一组 sweep", "run this on b300/thor when free".
+---
+
+# Queue jobs with expdash
+
+expdash is a local dashboard (default http://127.0.0.1:8787) that watches the user's servers. Its **排队 (queue)** page
+starts jobs on a server when enough GPUs have been idle for 2 minutes, strictly in order per server. You put jobs in that
+queue with the `expdash-job` command. **Do not start long jobs on these servers yourself** (no `ssh host 'nohup …'`,
+no picking GPUs by hand): the queue checks GPUs are really free, never touches other people's processes, and records
+everything so the user can see it.
+
+## Rules
+
+1. **Only through `expdash-job`.** Never SSH to a server to start, stop, kill or renice anything. expdash never stops
+   running jobs either; if one must be stopped, tell the user.
+2. **Run `expdash-job servers` first.** It lists the servers that accept jobs, their GPUs (which are idle now),
+   the `workdirs` you may use and the projects. Only those servers and directories work.
+3. **Write a job file, `check` it, then `submit` it.** Show the user the file (or summarise it) before submitting.
+4. **Submitted jobs wait for the user's approval** on the 排队 page (unless they switched that off). Tell them so,
+   with the job ids. Don't approve, re-submit or work around it.
+5. **Never invent results.** After submitting, the job hasn't run. Report status from `expdash-job show/list`, and
+   read results later from the log / result files (the job shows up in expdash's 任务 page under its log).
+6. **Cancel only what you queued, and only if the user wants it** (`expdash-job cancel ID`, works only before it starts).
+
+## Job file format (`*.job.yaml`)
+
+One job:
+
+```yaml
+server: b300                    # a server from `expdash-job servers`
+name: stage1_lr3e-4             # unique, letters/digits/中文/_ . -  (≤80); also the log file name
+workdir: /data/alice/dial       # absolute or ~/…, must be inside the server's workdirs; the command runs here
+gpus: 2                         # idle GPUs needed (0 = no GPU: starts as soon as it's first in line)
+command: |                      # run with `bash -lc` in workdir; activate the environment yourself
+  source .venv/bin/activate
+  python scripts/train.py --config configs/stage1.yaml --lr 3e-4 \
+      --output_dir checkpoints/stage1_lr3e-4
+log: /data/alice/dial/logs/stage1_lr3e-4.log   # optional; default <project root>/<log dir>/<name>.log
+note: 对照 lr 1e-4 的那组，看收敛速度          # optional; why this job exists (shown to the user)
+```
+
+Several jobs sharing settings (queued in file order):
+
+```yaml
+defaults:
+  server: b300
+  workdir: /data/alice/dial
+  gpus: 1
+jobs:
+  - name: sweep_lr1e-4
+    command: python train.py --lr 1e-4 --output_dir checkpoints/sweep_lr1e-4
+  - name: sweep_lr3e-4
+    command: python train.py --lr 3e-4 --output_dir checkpoints/sweep_lr3e-4
+```
+
+Fields: `server`, `name`, `workdir`, `command` are required; `gpus` (default 0), `log`, `note` optional; anything else
+is an error. `CUDA_VISIBLE_DEVICES` is set for you to the GPUs it gets — don't set it in the command, and use
+`--nproc_per_node` / device counts that match `gpus`. Output (stdout + stderr) is appended to the log; the log must
+not exist yet. Give every job its own output directory so jobs can't overwrite each other.
+
+## Commands
+
+```bash
+expdash-job servers                 # what you can use, idle GPUs, queue length
+expdash-job check  jobs/x.job.yaml  # validate only (server-side checks too); queues nothing
+expdash-job submit jobs/x.job.yaml  # queue; prints ids, status (pending = waiting for approval)
+expdash-job list [--server b300] [--json]
+expdash-job show db:42              # status, why it's waiting, log path, error/output if it failed to start
+expdash-job cancel db:42            # only before it starts
+```
+
+If the command isn't on PATH it lives in the expdash repo at `bin/expdash-job`. If expdash isn't running you'll get
+"连不上 expdash": ask the user to start it (`./start.sh` in the repo); don't fall back to SSH.
+
+## Statuses
+
+`pending` waiting for the user's approval · `queued` in line (`waiting` says why: position, or GPUs needed vs idle) ·
+`launching` · `launched` started (PID, GPUs, log; `run.status` follows the log: running/completed/failed/stalled) ·
+`failed` didn't start or exited within 3 s (error and output shown) · `cancelled` · `unknown` expdash couldn't confirm
+the launch — ask the user to check on the server, don't re-submit blindly.
+
+## Good practice
+
+- Before queueing a long run, queue (or ask to run) a short smoke test with the same command (`--max_steps 10`).
+- Keep names meaningful and consistent (`<stage>_<what varies>`), they become log and task names.
+- Put the job files in the project (e.g. `jobs/`) so the user can see and reuse them.

@@ -1,6 +1,6 @@
 # expdash · 实验管理平台
 
-一个在本机运行的网页，用来管理分布在多台 Linux 服务器（GPU 训练机、Jetson 等边缘设备、本机）上的机器学习实验。它通过你已有的 SSH 连接**只读地**采集信息，不需要在服务器上安装任何东西：
+一个在本机运行的网页，用来管理分布在多台 Linux 服务器（GPU 训练机、Jetson 等边缘设备、本机）上的机器学习实验。它通过你已有的 SSH 连接采集信息，不需要在服务器上安装任何东西。除了你明确开启的「排队启动」，它对服务器只读：
 
 - **服务器**：GPU 占用（区分自己和别人的进程）、CPU / 内存 / 磁盘、历史曲线、上下线和磁盘告警
 - **任务**：从日志目录自动发现任务，判断运行中 / 卡住 / 失败 / 完成，实时看日志、全文搜索
@@ -9,7 +9,8 @@
 - **模型、评测、视频**：检查点、评测成功率、评测视频（按需流式传输）
 - **实验、笔记、拼版**：把不同服务器上的东西归成一个实验，写笔记，把结果、曲线、文档（md / docx / pdf / 视频）拼成一页周报
 - **实验秘书**：内置的 Claude 助手（通过本机的 Claude Code），只读、只引用读到的数据，帮你查找、对比、总结
-- **桌面通知**：任务失败 / 卡住 / 完成、评测出结果时提醒
+- **排队**：卡被占着时先排队（可以排多个），GPU 空闲时按顺序自动启动你的任务；Agent 也能通过 `expdash-job` 排队
+- **桌面通知**：任务失败 / 卡住 / 完成、评测出结果、排队任务启动时提醒
 
 界面是中文的。
 
@@ -58,6 +59,9 @@ cd expdash
 | `backend/app/artifacts.py` | 模型 / 检查点 / 评测目录扫描、视频图片列表、按字节范围读文件、目录占用（du） |
 | `backend/app/results.py` | 通用结果解析：任何 JSON / YAML / JSONL / CSV / TSV / Markdown / 文本 → 数值 + 表格 |
 | `backend/app/index.py` | 后台结果索引：每次任务扫描后读新增或改过的结果文件、解析、关联到任务和模型 |
+| `backend/app/jobs.py` | 排队：空闲 GPU 判断、按顺序调度、启动脚本（唯一会改动服务器的代码） |
+| `bin/expdash-job`、`backend/app/cli_jobs.py` | 排队命令行工具（人和 agent 用） |
+| `skills/expdash-queue/` | 给 agent 的 skill：怎么排队、任务文件格式 |
 | `backend/app/api_*.py` | 各页面的接口 |
 | `backend/app/assistant*.py`、`mcp_expdash.py` | 实验秘书 |
 | `backend/app/mock.py` | 演示数据 |
@@ -113,6 +117,41 @@ cd expdash
 - 服务器文件只读，只能浏览 `workdirs` 和项目目录（用 readlink / find / stat / head / tail）。预览出来的 HTML / SVG 会放进沙箱，里面的脚本不会运行。
 - 拼版只存在本机 SQLite 里，上传的文件只存在 `~/.cache/expdash/uploads/`。
 
+## 排队
+
+侧栏「排队」：卡被别人或自己的任务占着时，先把任务排进队列，GPU 空出来后自动启动。
+
+- **开启**：只对 `config.yaml` 里写了 `launch: true` 的服务器生效（模板里默认注释掉）。`enabled: false` 的服务器永远不会启动任何东西。
+- **什么时候启动**：每个任务写需要几张卡。一张卡同时满足以下条件，并且持续 2 分钟，才算空闲：利用率低于 5%，显存低于 2 GB，没有任何进程（不管是谁的）。同一台服务器上严格按顺序：排在前面的没启动，后面的不会插队。顺序可以拖动或用箭头调整，每台服务器的队列可以暂停。不占 GPU 的任务（`gpus: 0`）轮到就启动。
+- **怎么启动**：用你的 SSH 账号，在工作目录里 `setsid nohup bash -lc '<命令>'`，自动设置 `CUDA_VISIBLE_DEVICES`。输出追加到一个新日志（默认 `<项目>/<日志目录>/<任务名>.log`，开头会记录命令和时间），所以任务会出现在「任务」页。工作目录和日志都必须在 `workdirs` 里（在服务器上按真实路径再检查一遍）；日志已经存在就不启动，不会覆盖。启动 3 秒内进程就退出，会标成启动失败并显示输出。
+- **不会做的事**：不停止、不 kill、不调整任何进程（包括它自己启动的），不用 sudo。已经启动的任务请自己到服务器上处理；只能取消还没启动的。
+- **需要 expdash 一直开着**：队列存在本机 SQLite 里，由 expdash 后端调度。expdash 关着时不会启动任何东西。
+- **防止别的网页乱提交**：排队接口要求请求头 `X-Expdash-Client`，并且只接受 localhost 的 Host。别的网站没法跨站提交任务。
+
+### 让 Agent 排队
+
+`bin/expdash-job` 是命令行工具，Claude Code 等 agent 和人都可以用。`skills/expdash-queue/SKILL.md` 是给 agent 的说明，包括任务文件格式、命令和规则。
+
+```bash
+ln -s "$PWD/bin/expdash-job" ~/.local/bin/expdash-job              # 放进 PATH
+ln -s "$PWD/skills/expdash-queue" ~/.claude/skills/expdash-queue   # 给 Claude Code 装上这个 skill
+```
+
+任务文件（`*.job.yaml`）：
+
+```yaml
+server: gpu1
+name: stage1_lr3e-4
+workdir: /data/yourname/myproject
+gpus: 2
+command: |
+  source .venv/bin/activate
+  python train.py --lr 3e-4 --output_dir checkpoints/stage1_lr3e-4
+note: 对照组
+```
+
+也可以写 `defaults:` 加 `jobs:` 列表，一次排多个任务。之后依次运行 `expdash-job servers`、`expdash-job check x.job.yaml`、`expdash-job submit x.job.yaml`。Agent 或命令行提交的任务默认是「待批准」，要你在页面上点「批准」才会进入队列。这个设置可以在「排队」页关掉。
+
 ## 实验秘书（Claude）
 
 侧栏「实验秘书」，以及每个页面右下角的按钮：用自然语言查找、对比、总结实验数据，按要求把服务器上的结果存到本机。
@@ -134,7 +173,7 @@ cd expdash
 
 - 后端只监听 `127.0.0.1`。
 - SSH 用 `BatchMode=yes`，只用你已有的密钥，不保存、不提示输入密码。
-- 服务器上只执行固定的只读命令：`nvidia-smi`、`ps`、`df`、`find`、`head`/`tail`/`awk`/`grep`、低优先级的 `du`、读 `/proc`、`nvpmodel -q`。不安装任何东西，不启动或终止任何进程，不写任何文件。页面上的"新建实验""存为参照值""加为项目"等操作只写本机 SQLite。
+- 除了「排队」（见上，需要 `launch: true`），服务器上只执行固定的只读命令：`nvidia-smi`、`ps`、`df`、`find`、`head`/`tail`/`awk`/`grep`、低优先级的 `du`、读 `/proc`、`nvpmodel -q`。不安装任何东西，不启动或终止任何进程，不写任何文件。页面上的"新建实验""存为参照值""加为项目"等操作只写本机 SQLite。
 - 浏览器只能读取配置里 `workdirs` 和项目目录下的文件（任务日志、结果文件、模型目录、媒体、拼版里浏览的文件都在这个范围内），路径里不允许 `..`，符号链接按真实位置检查，其他路径一律返回 403。
 - 配置里 `enabled: false` 的服务器不会连接。
 - "我的进程"判断：按用户名；多人共用一个账号时（比如 Jetson 上的 `nvidia`），可以用 `path_contains` 额外要求命令行或工作目录包含某段路径。
@@ -182,7 +221,7 @@ cd frontend && npx tsc -b
 
 ## 计划
 
-- 启动 / 停止自己的任务（会是单独开关，默认关闭）
+- 停止自己启动的任务（目前不做：expdash 不发任何信号）
 
 ## 许可证
 

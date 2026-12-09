@@ -60,6 +60,7 @@ class ServerConfig:
     workdirs: list[str] = field(default_factory=list)
     mine: MineRule = field(default_factory=MineRule)
     projects: list[Project] = field(default_factory=list)
+    launch: bool = False  # allow expdash's job queue to start jobs here (the only thing it ever writes to a server)
 
 
 @dataclass
@@ -98,6 +99,7 @@ def load_config(path: str | os.PathLike | None = None) -> AppConfig:
                 enabled=bool(s.get("enabled", True)),
                 disks=list(s.get("disks") or ["/"]),
                 workdirs=list(s.get("workdirs") or []),
+                launch=bool(s.get("launch", False)) and not s.get("enabled", True) is False,
                 mine=MineRule(user=mine.get("user"), path_contains=list(mine.get("path_contains") or [])),
                 projects=[
                     Project(

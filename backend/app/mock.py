@@ -295,6 +295,13 @@ def _script_path(script: str) -> str:
 
 def mock_exec(script: str, raw: bool):
     """Answer the backend's shell scripts from mock data (only used with EXPDASH_MOCK=1)."""
+    if script.startswith(": '@@LAUNCH "):  # job queue: pretend the job started (nothing is run)
+        import json as _json
+        import random as _random
+        req = _json.loads(shlex.split(script.splitlines()[0])[1][len("@@LAUNCH "):])
+        logp = req["log"].replace("~/", "/home/nvidia/", 1)
+        out = f"@@LOG {logp}\n@@PID {_random.randint(20000, 99999)}\n@@ALIVE\n"
+        return out.encode() if raw else out
     if script.startswith(": '@@FS "):  # board file browsing / preview
         out = mock_fs_exec(script)
         return out if raw else out.decode(errors="replace")

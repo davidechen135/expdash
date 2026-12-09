@@ -24,8 +24,10 @@ KINDS = {
     "disk": "磁盘超过阈值",
     "proc_end": "我的 GPU 进程结束",
     "proc_start": "我的 GPU 进程启动",
+    "job_started": "排队的任务已启动",
+    "job_failed": "排队的任务启动失败",
 }
-DEFAULT_KINDS = ["run_failed", "run_stalled", "run_done", "eval_done", "offline", "disk"]
+DEFAULT_KINDS = ["run_failed", "run_stalled", "run_done", "eval_done", "offline", "disk", "job_started", "job_failed"]
 RATE = 6           # at most this many notifications ...
 RATE_WINDOW = 60   # ... per minute; the rest are summarised in one notification
 MAX_AGE = 120      # ignore back-dated events (e.g. demo backfill)

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { BarChart3, Beaker, Bot, X, Box, FlaskConical, NotebookPen, FolderKanban, LayoutDashboard, LayoutPanelTop, ListChecks, Moon, Settings, Sun } from 'lucide-react'
+import { BarChart3, Beaker, ListOrdered, Bot, X, Box, FlaskConical, NotebookPen, FolderKanban, LayoutDashboard, LayoutPanelTop, ListChecks, Moon, Settings, Sun } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useState } from 'react'
 import { AssistantChat } from './Assistant'
@@ -12,6 +12,7 @@ const NAV: { to: string; label: string; icon: typeof LayoutDashboard; end?: bool
   { to: '/', label: '总览', icon: LayoutDashboard, end: true },
   { to: '/boards', label: '拼版', icon: LayoutPanelTop },
   { to: '/runs', label: '任务', icon: ListChecks },
+  { to: '/queue', label: '排队', icon: ListOrdered },
   { to: '/experiments', label: '实验', icon: Beaker },
   { to: '/results', label: '结果', icon: BarChart3 },
   { to: '/projects', label: '项目', icon: FolderKanban },

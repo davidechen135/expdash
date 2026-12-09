@@ -16,6 +16,7 @@ import { ModelDetail, Models } from './pages/Models'
 import { FileView, Projects } from './pages/Projects'
 import { BoardPage, Boards } from './pages/Boards'
 import { AssistantPage } from './pages/AssistantPage'
+import { Queue } from './pages/Queue'
 
 /** Old /compare links (bookmarks, notes) open the results page. */
 function LegacyCompare() {
@@ -35,6 +36,7 @@ createRoot(document.getElementById('root')!).render(
           <Route element={<Layout />}>
             <Route index element={<Overview />} />
             <Route path="assistant" element={<AssistantPage />} />
+            <Route path="queue" element={<Queue />} />
             <Route path="boards" element={<Boards />} />
             <Route path="boards/:id" element={<BoardPage />} />
             <Route path="servers/:name" element={<ServerDetail />} />

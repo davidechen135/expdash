@@ -27,6 +27,7 @@ servers:
     ssh_hosts: [gpu1]                 # ~/.ssh/config 中的 Host 别名，按顺序尝试（可以写多条线路）
     disks: [/data, /home]             # 要监控使用率的挂载点
     workdirs: [/data/yourname/]       # 属于你的目录：文件浏览、预览只允许在这些目录里
+    # launch: true                    # 可选：允许「排队」页在 GPU 空闲时启动你的任务（只在 workdirs 里，不会停止任何进程）
     projects:                         # 任务发现：在 root 下的 log_dirs 里找 *.log / *.out
       - name: 我的项目
         root: /data/yourname/myproject

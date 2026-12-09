@@ -1,0 +1,183 @@
+import asyncio
+import os
+import subprocess
+import time
+from types import SimpleNamespace as NS
+
+os.environ["EXPDASH_MOCK"] = "1"
+
+from fastapi.testclient import TestClient
+
+from app.jobs import IDLE_SECONDS, JobQueue, build_launch_script, parse_launch
+
+
+def run_script(s: str) -> str:
+    return subprocess.run(["bash", "-c", s], capture_output=True, text=True, timeout=30).stdout
+
+
+def job(tmp, **kw):
+    return {"id": "db:1", "name": "t", "workdir": str(tmp / "work"), "log": str(tmp / "work/logs/t.log"),
+            "command": "echo GPUS=$CUDA_VISIBLE_DEVICES; sleep 4", **kw}
+
+
+def test_launch_script_runs_inside_workdirs_only(tmp_path):
+    (tmp_path / "work").mkdir()
+    (tmp_path / "outside").mkdir()
+    roots = [str(tmp_path / "work")]
+    r = parse_launch(run_script(build_launch_script(roots, job(tmp_path), [2, 3])))
+    assert r["ok"] and r["pid"] > 0 and r["log_abs"] == str(tmp_path / "work/logs/t.log")
+    time.sleep(0.5)
+    text = (tmp_path / "work/logs/t.log").read_text()
+    assert "# expdash 排队任务 t" in text and "GPUS=2,3" in text
+    # the same log again: refused, never overwritten
+    assert parse_launch(run_script(build_launch_script(roots, job(tmp_path), [])))["error"].startswith("日志文件已经存在")
+    # workdir / log outside workdirs, also through a symlink
+    assert "工作目录不在" in parse_launch(run_script(build_launch_script(roots, job(tmp_path, workdir=str(tmp_path / "outside")), [])))["error"]
+    assert "日志路径不在" in parse_launch(run_script(build_launch_script(roots, job(tmp_path, log=str(tmp_path / "outside/x.log")), [])))["error"]
+    (tmp_path / "work/link").symlink_to(tmp_path / "outside")
+    assert "工作目录不在" in parse_launch(run_script(build_launch_script(roots, job(tmp_path, workdir=str(tmp_path / "work/link")), [])))["error"]
+    assert "日志路径不在" in parse_launch(run_script(build_launch_script(roots, job(tmp_path, log=str(tmp_path / "work/link/new/x.log")), [])))["error"]
+    assert not (tmp_path / "outside/new").exists()
+    # a command that dies at once is reported with its output
+    r = parse_launch(run_script(build_launch_script(roots, job(tmp_path, log=str(tmp_path / "work/logs/bad.log"), command="echo boom; exit 3"), [])))
+    assert not r["ok"] and "boom" in r["tail"]
+
+
+class FakeStore:
+    def __init__(self, jobs):
+        self.d = {f"db:{i}": {**j, "created": i} for i, j in enumerate(jobs, 1)}
+        self.kv, self.events = {}, []
+
+    def docs(self, kind):
+        return [{**v, "id": k, "updated": 0, "editable": True} for k, v in self.d.items()]
+
+    def update_doc(self, kind, jid, data):
+        self.d[jid] = {**data, "created": self.d[jid]["created"]}
+
+    def get_kv(self, k):
+        return self.kv.get(k)
+
+    def set_kv(self, k, v):
+        self.kv[k] = v
+
+    def add_event(self, *a):
+        self.events.append(a)
+
+
+def test_scheduler_waits_for_idle_gpus_in_strict_order():
+    gpus = [{"index": i, "util": 0, "mem_used": 300} for i in range(4)]
+    gpus[3].update(util=90, mem_used=40000)
+    state = {"status": "online", "stale": False, "last_ok": 0, "data": {"gpus": gpus, "gpu_procs": [{"gpu_index": 2}]}}
+    launched = []
+
+    async def exec_(s, script, timeout=60):
+        launched.append(script)
+        return f"@@LOG /x/{len(launched)}.log\n@@PID {100 + len(launched)}\n@@ALIVE\n"
+
+    poller = NS(state={"g": state}, exec=exec_, refresh_runs=lambda n: None)
+    server = NS(name="g", enabled=True, launch=True, workdirs=["/x"])
+    cfg = NS(servers=[server], poll_interval_sec=10)
+    base = {"server": "g", "workdir": "/x", "command": "true", "log": "/x/a.log", "status": "queued"}
+    store = FakeStore([{**base, "name": "big", "gpus": 3, "order": 1}, {**base, "name": "small", "gpus": 1, "order": 2},
+                       {**base, "name": "cpu", "gpus": 0, "order": 3}])
+    q = JobQueue(poller, store, cfg)
+
+    def tick(t):
+        state["last_ok"] = t
+        asyncio.run(q.tick(now=t))
+
+    tick(1000)
+    tick(1000 + IDLE_SECONDS + 1)
+    assert launched == []  # only GPUs 0,1 idle (2 has a process, 3 busy): "big" needs 3, so nobody starts
+    assert q.gpu_state("g", 1000 + IDLE_SECONDS + 1)["idle"] == [0, 1]
+    store.update_doc("job", "db:1", {**store.d["db:1"], "gpus": 2})
+    tick(1000 + IDLE_SECONDS + 2)
+    st = {j["name"]: j for j in q.jobs()}
+    assert st["big"]["status"] == "launched" and st["big"]["gpu_ids"] == [0, 1] and st["big"]["pid"] == 101
+    assert "CUDA_VISIBLE_DEVICES=0,1 " in launched[0]
+    assert st["small"]["status"] == "queued"  # no idle GPU left, and "cpu" waits behind it
+    assert st["cpu"]["status"] == "queued"
+    q.set_paused("g", True)
+    store.d["db:2"]["status"] = "cancelled"
+    tick(1000 + IDLE_SECONDS + 3)
+    assert len(launched) == 1  # paused
+    q.set_paused("g", False)
+    tick(1000 + IDLE_SECONDS + 4)
+    assert {j["name"]: j["status"] for j in q.jobs()}["cpu"] == "launched" and "CUDA_VISIBLE_DEVICES" not in launched[1]
+    assert [e[2] for e in store.events] == ["job_started", "job_started"]
+
+
+def test_job_api(tmp_path, monkeypatch):
+    monkeypatch.setenv("EXPDASH_DATA", str(tmp_path))
+    import importlib
+
+    import app.config
+    import app.main
+
+    importlib.reload(app.config)
+    importlib.reload(app.main)
+    web, agent = {"X-Expdash-Client": "web"}, {"X-Expdash-Client": "agent"}
+    body = {"server": "b300", "name": "train_a", "workdir": "/data/alice/dial", "command": "python train.py", "gpus": 2}
+    with TestClient(app.main.app) as c:
+        assert c.get("/api/jobs").status_code == 403  # no client header
+        assert c.post("/api/jobs", json=body).status_code == 403
+        assert c.get("/api/jobs", headers={**web, "Host": "evil.example"}).status_code == 403
+        r = c.post("/api/jobs", json=body, headers=web)
+        assert r.status_code == 200, r.text
+        j = r.json()
+        assert j["status"] == "queued" and j["log"] == "/data/alice/dial/logs/train_a.log" and j["position"] == 1
+        assert c.post("/api/jobs", json=body, headers=web).status_code == 409  # same name
+        for bad in ({"workdir": "/data/bob/x"}, {"workdir": "/data/alice/../bob"}, {"workdir": "data/alice"},
+                    {"name": "a b"}, {"server": "orin"}, {"log": "/tmp/x.log"}, {"gpus": 99}):
+            assert c.post("/api/jobs", json={**body, "name": "x", **bad}, headers=web).status_code in (400, 403, 404, 422), bad
+        a = c.post("/api/jobs", json={**body, "name": "agent_job"}, headers=agent).json()
+        assert a["status"] == "pending" and a["source"] == "agent"
+        assert c.post(f"/api/jobs/{a['id']}/approve", headers=agent).status_code == 403
+        assert c.post(f"/api/jobs/{a['id']}/approve", headers=web).json()["status"] == "queued"
+        assert c.post("/api/jobs/reorder", json={"server": "b300", "ids": [a["id"], j["id"]]}, headers=web).status_code == 200
+        ids = [x["id"] for x in c.get("/api/jobs", headers=web).json()["jobs"] if x["status"] == "queued"]
+        assert ids == [a["id"], j["id"]]
+        assert c.post(f"/api/jobs/{j['id']}/cancel", headers=web).json()["status"] == "cancelled"
+        assert c.post(f"/api/jobs/{j['id']}/cancel", headers=web).status_code == 409
+        assert c.delete(f"/api/jobs/{j['id']}", headers=web).status_code == 200
+        info = c.get("/api/jobs", headers=web).json()
+        assert set(info["servers"]) == {"b300", "thor", "local"} and info["agent_auto"] is False
+        # thor's GPU is idle in the demo: a CPU-only job starts on the next tick (demo mode runs nothing)
+        t = c.post("/api/jobs", json={"server": "thor", "name": "bench", "workdir": "~/alice/dial", "command": "python bench.py"}, headers=web).json()
+        asyncio.run(app.main.app.state.jobs.tick())
+        t = next(x for x in c.get("/api/jobs", headers=web).json()["jobs"] if x["id"] == t["id"])
+        assert t["status"] == "launched" and t["pid"] and t["log"] == "~/alice/dial/logs/bench.log"
+
+
+def test_job_file_format_and_cli(tmp_path, monkeypatch, capsys):
+    import pytest
+
+    from app import cli_jobs
+
+    f = tmp_path / "a.job.yaml"
+    f.write_text("defaults: {server: b300, workdir: /data/alice/dial, gpus: 1}\njobs:\n"
+                 "  - {name: a, command: python t.py}\n  - {name: b, command: python t.py, gpus: 2, note: x}\n")
+    jobs = cli_jobs.load_jobs(str(f))
+    assert [(j["name"], j["gpus"], j["server"]) for j in jobs] == [("a", 1, "b300"), ("b", 2, "b300")]
+    for bad, msg in (("server: b300\nname: a\nworkdir: /x\n", "缺少：command"),
+                     ("server: b300\nname: a\nworkdir: /x\ncommand: y\nfoo: 1\n", "不认识的字段"),
+                     ("jobs: [{name: a, server: s, workdir: /x, command: y}, {name: a, server: s, workdir: /x, command: y}]\n", "重复"),
+                     ("defaults: {}\njobs: []\nextra: 1\n", "顶层")):
+        f.write_text(bad)
+        with pytest.raises(cli_jobs.CliError, match=msg):
+            cli_jobs.load_jobs(str(f))
+    # submit validates every job before queuing any of them
+    f.write_text("defaults: {server: b300, workdir: /data/alice/dial}\njobs:\n  - {name: a, command: x}\n  - {name: b, command: y}\n")
+    calls = []
+
+    def fake_req(method, path, body=None, **params):
+        calls.append((method, path, body and body["name"], params))
+        if params.get("dry_run") and body["name"] == "b":
+            raise cli_jobs.CliError("bad b")
+        return {**body, "id": "db:1", "status": "pending", "log": "/l", "would_need_approval": True}
+
+    monkeypatch.setattr(cli_jobs, "req", fake_req)
+    assert cli_jobs.main(["submit", str(f)]) == 1
+    assert all(c[3] == {"dry_run": "true"} for c in calls)  # nothing was queued
+    monkeypatch.setenv("CLAUDECODE", "1")
+    assert cli_jobs.client() == "agent"
